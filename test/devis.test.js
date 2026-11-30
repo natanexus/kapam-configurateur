@@ -56,6 +56,7 @@ describe('modale', () => {
     const cartes = racine.querySelectorAll('[data-liste="formules"] [data-formule]')
     expect([...cartes].map((c) => c.dataset.formule)).toEqual(['cle-en-main', 'atelier', 'kit-diy'])
     expect(cartes[0].querySelector('[data-champ="tarif"]').textContent).toContain('À partir de')
+    expect([...cartes].map((c) => c.querySelector('[data-action="presentation"]').textContent)).toEqual(['Démarrer mon projet', 'Réserver un créneau', 'Configurer mon kit'])
     expect(cartes[0].querySelector('[data-champ="mention"]').hidden).toBe(false)   // à valider
     expect(cartes[1].querySelector('[data-champ="mention"]').hidden).toBe(true)    // validé
   })

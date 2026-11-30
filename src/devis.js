@@ -38,6 +38,9 @@ export function ligneTarif(f) {
   return [num(f.prix) ? `À partir de ${euros(f.prix)}` : null, f.delai || null].filter(Boolean).join(' · ')
 }
 
+/** Texte du bouton des cartes du hub, par slug de formule. Un attribut data-bouton-carte (champ CMS) sur l'item le remplace. */
+export const BOUTONS_CARTE = { 'cle-en-main': 'Démarrer mon projet', atelier: 'Réserver un créneau', 'kit-diy': 'Configurer mon kit' }
+
 /* ------------------------------------------------------- lecture du CMS --- */
 
 /** Lit la liste CMS cachée des formules (data-item="formules"). Les textes multi-lignes sont dans des enfants [data-champ]. */
@@ -53,6 +56,7 @@ export function lireFormules(zone) {
       prix: nombre(d.prix), delai: (d.delai ?? '').trim(),
       inclus: lignes(enfant('inclus')), exclus: lignes(enfant('exclus')), etapes: lignes(enfant('etapes')),
       bouton: (d.bouton ?? '').trim() || 'Demander un devis', confirmation: enfant('confirmation').trim(),
+      boutonCarte: (d.boutonCarte ?? '').trim() || BOUTONS_CARTE[d.slug] || '',
       duree: nombre(d.duree), calcom: href && href !== '#' ? href : null,
       statut: slugifier(d.statut) === 'valide' ? 'valide' : 'a-valider',
     }
@@ -81,6 +85,7 @@ export function creerDevis({ document: doc, racine, formules, catalogue, configu
     texte(el, 'etiquette', f.etiquette); texte(el, 'nom', f.nom); texte(el, 'accroche', f.accroche)
     texte(el, 'tarif', ligneTarif(f)); montrer($('[data-champ="tarif"]', el), !!ligneTarif(f))
     montrer($('[data-champ="mention"]', el), f.statut !== 'valide')
+    const cta = $('[data-action="presentation"]', el); if (cta && f.boutonCarte) cta.textContent = f.boutonCarte
     return el
   }
   function remplirCartes(liste, items) {

@@ -75,4 +75,5 @@ Ces 6 listes s'ajoutent au compte des 40 listes par page (la page Configurateur 
 - `selectionne` : réponses de l'aide (`aria-pressed`) et chips cochées.
 - Focus piégé dans la boîte, `Escape` et clic sur le fond ferment, le focus revient au bouton d'origine.
 - Événements sur `[data-devis]` : `kapam:devis` (à chaque rendu, `detail = { ouverte, vue, formule, van, pose }`) et `kapam:devis-envoye` (`detail.formule`). Un `dataLayer.push({ event: 'demande_devis_envoyee', formule })` est émis si `window.dataLayer` existe.
+- Bouton des cartes du hub : « Démarrer mon projet » (Clé en main), « Réserver un créneau » (Atelier), « Configurer mon kit » (Kit DIY), définis dans `BOUTONS_CARTE` (src/devis.js) ; un attribut `data-bouton-carte` sur l'item `formules` les remplace.
 - `window.kapamDevis` : `ouvrir({ formule, vue })`, `fermer()`, `allerA(vue, formule)`.
