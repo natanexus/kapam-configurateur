@@ -92,7 +92,7 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
   /* ----- Bloc #page : une case par option ; le module observe ses enfants directs ----- */
   function synchroniser() {
     if (!page) return
-    const visible = etat.etape === 2 && !!etat.kit && !!etat.finition
+    const visible = etat.etape === 2 && !!etat.kit      // sans finition choisie, le module montre le kit en Best
     const col = doc.createElement('div')
     const coches = new Set()
     if (visible) {
@@ -106,7 +106,7 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
       }
     }
     page.replaceChildren(col)
-    scene.classList.toggle('avec-3d', visible)
+    scene.classList.toggle('avec-3d', etat.etape === 2)   // les puces natives (factices) restent masquées dès que la 3D est chargée
     // Une option qui vient d'être cochée : le module cadre la caméra sur sa pièce (évènement change).
     const nouvelles = avant ? [...coches].filter((id) => !avant.has(id)) : []
     if (visible && nouvelles.length && nouvelles.length <= 2) {
@@ -146,7 +146,7 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
 
   function surConfiguration(ev) {
     etat = ev.detail.etat
-    if (etat.etape === 2 && etat.kit && etat.finition) { if (!lance) lancer(); else synchroniser() }
+    if (etat.etape === 2 && etat.kit) { if (!lance) lancer(); else synchroniser() }
     else if (lance) synchroniser()
   }
   racine.addEventListener('kapam:configuration', surConfiguration)
