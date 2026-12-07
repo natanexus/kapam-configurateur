@@ -1,0 +1,1290 @@
+<!-- Copie de la page Webflow « Configurateur » (07/12/2026) : main[data-config=v11] + gabarits, sans les listes CMS. -->
+<main class="cfg_app" data-config="v11">
+  <div class="cfg_layout" data-zone="parcours">
+    <div class="cfg_visuel" data-zone="visuel">
+      <div class="cfg_vue" data-vue="1.1">
+        <div class="cfg_label">
+          La marque
+        </div>
+        <div class="cfg_grille-marques" data-liste="marques">
+        </div>
+      </div>
+      <div class="cfg_vue" data-vue="1.2">
+        <div class="cfg_apercu-cadre" data-apercu="image">
+        </div>
+        <div class="cfg_apercu-legende">
+          <div class="cfg_label" data-apercu="label">
+            Marque
+          </div>
+          <div class="cfg_apercu-titre" data-apercu="titre">
+            Choisissez votre modèle et sa longueur
+          </div>
+          <div class="cfg_sous" data-apercu="kits">
+          </div>
+        </div>
+      </div>
+      <div class="cfg_scene" data-vue="2.1">
+        <div class="cfg_scene-cadre" data-scene="canvas">
+        </div>
+        <div class="cfg_scene-vues" aria-label="Vues du van" role="group">
+          <a class="cfg_puce selectionne" aria-pressed="true" data-vue-3d="0" type="button">
+            Côté cuisine
+          </a>
+          <a class="cfg_puce" aria-pressed="false" data-vue-3d="1" type="button">
+            Côté banquette
+          </a>
+          <a class="cfg_puce" aria-pressed="false" data-vue-3d="2" type="button">
+            Fond
+          </a>
+          <a class="cfg_puce" aria-pressed="false" data-vue-3d="3" type="button">
+            Dessus
+          </a>
+          <a class="cfg_puce" aria-pressed="false" data-vue-3d="4" type="button">
+            Porte latérale
+          </a>
+        </div>
+        <div class="cfg_scene-ambiance" aria-label="Ambiance" role="group">
+          <a class="cfg_puce selectionne" aria-pressed="true" data-ambiance="jour" type="button">
+            Jour
+          </a>
+          <a class="cfg_puce" aria-pressed="false" data-ambiance="nuit" type="button">
+            Nuit
+          </a>
+        </div>
+        <a class="cfg_puce cfg_scene-van" aria-pressed="false" data-scene="van" type="button">
+          Masquer le van
+        </a>
+        <div class="cfg_scene-note">
+          Glisser : tourner · Maj : déplacer · Molette : zoomer
+        </div>
+      </div>
+    </div>
+    <div class="cfg_panneau" data-zone="panneau">
+      <header class="cfg_tete">
+        <div class="cfg_tete-ligne">
+          <h1 class="cfg_titre" data-titre="">
+            Choisissons le véhicule.
+          </h1>
+          <a class="cfg_recommencer" data-action="recommencer" type="button">
+            Recommencer
+          </a>
+        </div>
+        <p class="cfg_chapo" data-chapo="">
+          Il détermine les kits compatibles et les prix.
+        </p>
+      </header>
+      <div class="cfg_etape" data-chapo-etape="Il détermine les kits compatibles et les prix." data-titre-etape="Choisissons le véhicule." data-etape="1.1">
+        <div class="cfg_bloc">
+          <h2 class="cfg_label">
+            Où en êtes-vous côté véhicule ?
+          </h2>
+          <div class="cfg_pile" role="group">
+            <a class="cfg_choix" aria-pressed="false" data-situation="je-lai-deja" type="button">
+              <span class="cfg_radio">
+              </span>
+              <span class="cfg_choix-corps">
+                <span class="cfg_choix-titre">
+                  Je l&#x27;ai déjà
+                </span>
+                <span class="cfg_sous">
+                  Vous connaissez le modèle exact à aménager.
+                </span>
+              </span>
+            </a>
+            <a class="cfg_choix" aria-pressed="false" data-situation="je-sais-lequel" type="button">
+              <span class="cfg_radio">
+              </span>
+              <span class="cfg_choix-corps">
+                <span class="cfg_choix-titre">
+                  Je sais lequel je veux
+                </span>
+                <span class="cfg_sous">
+                  Le modèle est arrêté, le véhicule n&#x27;est pas encore à vous.
+                </span>
+              </span>
+            </a>
+            <a class="cfg_choix" aria-pressed="false" data-situation="pas-encore" type="button">
+              <span class="cfg_radio">
+              </span>
+              <span class="cfg_choix-corps">
+                <span class="cfg_choix-titre">
+                  Pas encore de modèle
+                </span>
+                <span class="cfg_sous">
+                  On vous aide à choisir, et vous pouvez simuler sur un modèle courant.
+                </span>
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="cfg_etape" data-chapo-etape="Choisissez la longueur de votre {marque}." data-titre-etape="Commençons par votre véhicule." data-etape="1.2">
+        <div class="cfg_liste-vehicules" data-liste="vehicules">
+        </div>
+        <div class="cfg_liens">
+          <a class="cfg_lien" data-action="longueur-inconnue" type="button">
+            Je ne connais pas ma longueur
+          </a>
+          <a class="cfg_lien" data-action="hors-liste" type="button">
+            Mon véhicule n&#x27;est pas dans la liste
+          </a>
+        </div>
+      </div>
+      <div class="cfg_etape" data-chapo-etape="Une demande de devis, sans engagement." data-titre-etape="Composez votre aménagement" data-etape="2.1">
+        <nav class="cfg_nav" aria-label="Rubriques de la configuration">
+          <div class="cfg_onglets">
+            <a class="cfg_onglet" aria-current="true" data-onglet="kit" type="button">
+              <span>
+                Kit
+              </span>
+              <span class="cfg_onglet-compte" data-compte="">
+                0
+              </span>
+            </a>
+            <a class="cfg_onglet" data-onglet="couleurs" type="button">
+              <span>
+                Couleurs
+              </span>
+              <span class="cfg_onglet-compte" data-compte="">
+                0
+              </span>
+            </a>
+            <a class="cfg_onglet" data-onglet="accessoires" type="button">
+              <span>
+                Accessoires
+              </span>
+              <span class="cfg_onglet-compte" data-compte="">
+                0
+              </span>
+            </a>
+            <a class="cfg_onglet" data-onglet="preparation" type="button">
+              <span>
+                Préparation
+              </span>
+              <span class="cfg_onglet-compte" data-compte="">
+                0
+              </span>
+            </a>
+            <a class="cfg_onglet" data-onglet="autonomie" type="button">
+              <span>
+                Autonomie
+              </span>
+              <span class="cfg_onglet-compte" data-compte="">
+                0
+              </span>
+            </a>
+            <a class="cfg_onglet" data-onglet="montage" type="button">
+              <span>
+                Montage
+              </span>
+              <span class="cfg_onglet-compte" data-compte="">
+                0
+              </span>
+            </a>
+            <a class="cfg_onglet" data-onglet="recap" type="button">
+              <span>
+                Récap
+              </span>
+            </a>
+            <a class="cfg_onglet cfg_onglet-loupe" aria-expanded="false" data-action="recherche" type="button">
+              Rechercher
+            </a>
+          </div>
+          <div class="cfg_recherche">
+            <form role="search" data-zone="recherche">
+              <input class="cfg_recherche-champ" id="field" aria-label="Rechercher une option" data-recherche="">
+              <a class="cfg_recherche-effacer" aria-label="Effacer la recherche" data-action="effacer-recherche" type="button">
+                ×
+              </a>
+            </form>
+            <div>
+              <div>
+                Thank you! Your submission has been received!
+              </div>
+            </div>
+            <div>
+              <div>
+                Oops! Something went wrong while submitting the form.
+              </div>
+            </div>
+          </div>
+          <div class="cfg_sous" aria-live="polite" data-recherche-info="">
+          </div>
+        </nav>
+        <section class="cfg_groupe" data-groupe="kit">
+          <a class="cfg_groupe-entete" aria-expanded="true" data-ouvrir-groupe="kit" type="button">
+            <span class="cfg_groupe-num">
+              01
+            </span>
+            <span class="cfg_groupe-titre">
+              Kit et finition
+            </span>
+            <span class="cfg_groupe-resume" data-resume="">
+              À choisir
+            </span>
+            <span class="cfg_chevron">
+            </span>
+          </a>
+          <div class="cfg_groupe-corps" data-corps="">
+            <p class="cfg_chapo">
+              Le kit fixe l&#x27;agencement, la finition les matériaux et le prix.
+            </p>
+            <div class="cfg_bloc">
+              <div class="cfg_texte-moyen">
+                Partir d&#x27;un exemple
+              </div>
+              <div class="cfg_grille-ex" data-liste="exemples">
+              </div>
+            </div>
+            <div class="cfg_bloc">
+              <h2 class="cfg_label" data-titre-kits="Kits pour {vehicule}">
+                Kits pour votre véhicule
+              </h2>
+              <div class="cfg_pile" data-liste="kits">
+              </div>
+              <a class="cfg_lien" data-action="comparer-kits" type="button">
+                Comparer les kits
+              </a>
+            </div>
+            <div class="cfg_bloc">
+              <h2 class="cfg_label">
+                Finition
+              </h2>
+              <div class="cfg_pile" data-liste="finitions">
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="cfg_groupe" data-groupe="couleurs">
+          <a class="cfg_groupe-entete" aria-expanded="false" data-ouvrir-groupe="couleurs" type="button">
+            <span class="cfg_groupe-num">
+              02
+            </span>
+            <span class="cfg_groupe-titre">
+              Couleurs
+            </span>
+            <span class="cfg_groupe-resume" data-resume="">
+            </span>
+            <span class="cfg_chevron">
+            </span>
+          </a>
+          <div class="cfg_groupe-corps" data-corps="">
+            <div class="cfg_pile" data-liste="nuanciers">
+            </div>
+          </div>
+        </section>
+        <section class="cfg_groupe" data-groupe="accessoires">
+          <a class="cfg_groupe-entete" aria-expanded="false" data-ouvrir-groupe="accessoires" type="button">
+            <span class="cfg_groupe-num">
+              03
+            </span>
+            <span class="cfg_groupe-titre">
+              Accessoires
+            </span>
+            <span class="cfg_groupe-resume" data-resume="">
+            </span>
+            <span class="cfg_chevron">
+            </span>
+          </a>
+          <div class="cfg_groupe-corps" data-corps="">
+            <div class="cfg_bloc" data-bloc="suggestions">
+              <div class="cfg_label" data-titre-suggestions="Souvent ajouté avec le {kit}">
+                Souvent ajouté avec ce kit
+              </div>
+              <div class="cfg_rangee" data-liste="suggestions">
+              </div>
+            </div>
+            <div class="cfg_sous-groupes" data-liste="sous-groupes">
+            </div>
+          </div>
+        </section>
+        <section class="cfg_groupe" data-groupe="preparation">
+          <a class="cfg_groupe-entete" aria-expanded="false" data-ouvrir-groupe="preparation" type="button">
+            <span class="cfg_groupe-num">
+              04
+            </span>
+            <span class="cfg_groupe-titre">
+              Préparation
+            </span>
+            <span class="cfg_groupe-resume" data-resume="">
+            </span>
+            <span class="cfg_chevron">
+            </span>
+          </a>
+          <div class="cfg_groupe-corps" data-corps="">
+            <div class="cfg_sous-groupes" data-liste="sous-groupes">
+            </div>
+          </div>
+        </section>
+        <section class="cfg_groupe" data-groupe="autonomie">
+          <a class="cfg_groupe-entete" aria-expanded="false" data-ouvrir-groupe="autonomie" type="button">
+            <span class="cfg_groupe-num">
+              05
+            </span>
+            <span class="cfg_groupe-titre">
+              Autonomie
+            </span>
+            <span class="cfg_groupe-resume" data-resume="">
+            </span>
+            <span class="cfg_chevron">
+            </span>
+          </a>
+          <div class="cfg_groupe-corps" data-corps="">
+            <div class="cfg_assistant" data-zone="assistant">
+              <div class="cfg_label">
+                Combien de temps sans recharge
+                 
+                ?
+              </div>
+              <div class="cfg_segments" data-liste="autonomie">
+              </div>
+              <ul class="cfg_liste-ok" data-liste="conseils">
+                <li class="cfg_liste-ok-item" data-gabarit="conseil">
+                  Équipement conseillé
+                </li>
+              </ul>
+              <a class="cfg_btn petit" data-action="assistant-ajouter" type="button">
+                Ajouter ces équipements
+              </a>
+              <p class="cfg_sous" data-assistant="complet">
+                Tout est déjà dans votre configuration.
+              </p>
+            </div>
+            <div class="cfg_sous-groupes" data-liste="sous-groupes">
+            </div>
+          </div>
+        </section>
+        <section class="cfg_groupe" data-groupe="montage">
+          <a class="cfg_groupe-entete" aria-expanded="false" data-ouvrir-groupe="montage" type="button">
+            <span class="cfg_groupe-num">
+              06
+            </span>
+            <span class="cfg_groupe-titre">
+              Montage
+            </span>
+            <span class="cfg_groupe-resume" data-resume="">
+            </span>
+            <span class="cfg_chevron">
+            </span>
+          </a>
+          <div class="cfg_groupe-corps" data-corps="">
+            <div class="cfg_pile" data-liste="formules">
+            </div>
+          </div>
+        </section>
+        <section class="cfg_groupe" data-groupe="recap">
+          <a class="cfg_groupe-entete" aria-expanded="false" data-ouvrir-groupe="recap" type="button">
+            <span class="cfg_groupe-num">
+              07
+            </span>
+            <span class="cfg_groupe-titre">
+              Récap
+            </span>
+            <span class="cfg_groupe-resume" data-resume="">
+            </span>
+            <span class="cfg_chevron">
+            </span>
+          </a>
+          <div class="cfg_groupe-corps" data-corps="">
+            <div class="cfg_bloc" data-bloc="recap">
+              <h2 class="cfg_h2">
+                Votre configuration
+              </h2>
+              <p class="cfg_chapo">
+                Vérifiez, puis envoyez. Sans engagement, réponse sous 48 h.
+              </p>
+              <div class="cfg_recap" data-liste="devis">
+              </div>
+              <p class="cfg_sous">
+                Prix indicatif. Devis personnalisé sous 48h.
+              </p>
+            </div>
+            <div class="cfg_bloc" data-bloc="sauvegarde">
+              <h2 class="cfg_label">
+                Gardez votre configuration
+              </h2>
+              <p class="cfg_sous">
+                Pour y revenir plus tard, ou la montrer à quelqu&#x27;un avant de demander votre devis.
+              </p>
+              <div class="cfg_actions-sauv">
+                <a class="cfg_btn petit" data-sauver="partager" type="button">
+                  Partager
+                </a>
+                <a class="cfg_btn fantome petit" data-sauver="email" type="button">
+                  Recevoir par e-mail
+                </a>
+                <a class="cfg_btn fantome petit" data-sauver="lien" type="button">
+                  Copier le lien
+                </a>
+                <a class="cfg_btn fantome petit" data-sauver="pdf" type="button">
+                  Télécharger (PDF)
+                </a>
+              </div>
+            </div>
+            <div class="cfg_bloc" data-bloc="completer">
+              <h2 class="cfg_label">
+                Pour compléter votre van
+              </h2>
+              <div class="cfg_grille-plus" data-liste="completer">
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div class="config_contact" data-zone="contact">
+    <section class="config_contact_grille" data-suivante="Envoi" data-etape="3.1">
+      <div class="config_contact_form" data-zone="formulaire">
+        <div class="config_step_head">
+          <div class="config_eyebrow-row">
+            <span class="config_eyebrow">
+              Dernière étape
+            </span>
+            <span class="config_eyebrow" data-champ="compteur">
+              5 sur 6
+            </span>
+          </div>
+          <h2 class="config_title" data-champ="titre-contact">
+            Vos coordonnées.
+          </h2>
+          <p class="config_chapo" data-champ="chapo-contact">
+            Votre configuration est enregistrée. Dites-nous où vous joindre : l’atelier vous répond sous 48 h ouvrées avec un devis chiffré.
+          </p>
+        </div>
+        <div class="form_component">
+          <form class="contact_form" id="demande-devis">
+            <div class="config_deux" data-zone="ligne-nom">
+              <div class="form_field-wrapper">
+                <label class="form_field-label">
+                  Prénom
+                </label>
+                <input class="form_input" id="prenom" data-coord="prenom" autocomplete="given-name">
+              </div>
+              <div class="form_field-wrapper">
+                <label class="form_field-label">
+                  Nom
+                </label>
+                <input class="form_input" id="nom" data-coord="nom" autocomplete="family-name">
+              </div>
+            </div>
+            <div class="form_field-wrapper">
+              <label class="form_field-label">
+                Adresse e-mail
+              </label>
+              <input class="form_input" id="email" data-coord="email" autocomplete="email">
+            </div>
+            <div class="form_field-wrapper">
+              <label class="form_field-label">
+                Téléphone (optionnel)
+              </label>
+              <input class="form_input" id="telephone" data-coord="tel" autocomplete="tel">
+            </div>
+            <div class="form_field-wrapper">
+              <label class="form_field-label">
+                Code postal
+              </label>
+              <input class="form_input" id="code-postal" data-coord="cp" autocomplete="postal-code" inputmode="numeric">
+            </div>
+            <div class="form_field-wrapper">
+              <p class="form_field-label">
+                Comment préférez-vous être recontacté ?
+              </p>
+              <div>
+                <div id="contact-email" data-coord="preference">
+                </div>
+                <span>
+                  Par e-mail
+                </span>
+              </div>
+              <div>
+                <div id="contact-telephone" data-coord="preference">
+                </div>
+                <span>
+                  Par téléphone
+                </span>
+              </div>
+            </div>
+            <div class="form_field-wrapper">
+              <label class="form_field-label">
+                Quelque chose à préciser sur votre projet ? (optionnel)
+              </label>
+              <textarea class="form_input" id="message" data-coord="mot">
+              </textarea>
+            </div>
+            <label class="form_checkbox">
+              <input id="consentement" data-coord="rgpd">
+              <span class="form_checkbox-label">
+                J’accepte que Kapam utilise mes données pour répondre à ma demande.
+              </span>
+            </label>
+            <div>
+            </div>
+            <input class="button-primary">
+          </form>
+          <div data-zone="confirmation">
+            <div class="config_step" data-etape="3.2">
+              <div class="config_step_head">
+                <div class="config_eyebrow-row">
+                  <span class="config_eyebrow">
+                    Demande envoyée
+                  </span>
+                  <span class="config_eyebrow" data-champ="compteur">
+                    6 sur 6
+                  </span>
+                </div>
+                <h2 class="config_title">
+                  Merci, votre demande est partie.
+                </h2>
+                <p class="config_chapo">
+                  Un conseiller de l’atelier Kapam vous recontacte sous 48 h ouvrées.
+                </p>
+              </div>
+              <div class="config_bloc">
+                <div class="config_eyebrow">
+                  Référence de votre demande
+                </div>
+                <div class="config_section_titre" data-champ="reference">
+                  KP-2026-0000
+                </div>
+              </div>
+              <div class="config_bloc">
+                <div class="config_eyebrow">
+                  Ce qui se passe maintenant
+                </div>
+                <ol class="config_etapes">
+                  <li>
+                    <div>
+                      On vérifie la faisabilité sur votre véhicule.
+                    </div>
+                     Certaines cotes changent selon le millésime : c’est là que le devis se précise.
+                  </li>
+                  <li>
+                    <div>
+                      Un conseiller vous écrit ou vous appelle.
+                    </div>
+                  </li>
+                  <li>
+                    <div>
+                      Vous recevez votre devis chiffré.
+                    </div>
+                     Valable 30 jours, sans engagement tant que vous ne l’avez pas signé.
+                  </li>
+                </ol>
+              </div>
+              <div class="button-group">
+                <a class="button-primary" href="/">
+                  Retour à l’accueil
+                </a>
+              </div>
+            </div>
+          </div>
+          <div class="form_message-error">
+            <div>
+              L’envoi n’a pas abouti. Vérifiez votre connexion et réessayez, ou écrivez-nous depuis la page Contact.
+            </div>
+          </div>
+        </div>
+      </div>
+      <aside class="config_contact_recap">
+        <div class="config_eyebrow">
+          Votre demande
+        </div>
+        <div class="config_recap" data-liste="resume-demande">
+        </div>
+        <div class="config_recap" data-liste="recap">
+        </div>
+        <div class="config_recap_total">
+          <span>
+            Total indicatif TTC
+          </span>
+          <span data-champ="total">
+            0 €
+          </span>
+        </div>
+        <p class="config_mention">
+          Prix indicatif. Devis personnalisé sous 48h.
+        </p>
+      </aside>
+    </section>
+  </div>
+  <footer class="cfg_barre" data-zone="barre">
+    <div class="cfg_barre-dedans">
+      <a class="cfg_btn fantome" aria-label="Retour" data-action="precedent" type="button">
+        <span aria-hidden="true">
+          ←
+        </span>
+        <span class="cfg_barre-lib">
+          Retour
+        </span>
+      </a>
+      <div class="cfg_barre-infos">
+        <div class="cfg_barre-config" data-barre="config">
+          Configuration en cours
+        </div>
+        <div class="cfg_barre-total">
+          <span class="cfg_montant" data-barre="total">
+            0
+             
+            €
+          </span>
+          <span class="cfg_barre-decompo" data-barre="decompo">
+            Prix indicatif. Devis personnalisé sous 48h.
+          </span>
+          <a class="cfg_lien-petit" aria-expanded="false" data-action="detail" type="button">
+            Détail
+          </a>
+        </div>
+      </div>
+      <a class="cfg_btn" data-action="suivant" type="button">
+        <span class="cfg_barre-lib">
+          Suivante
+        </span>
+        <span aria-hidden="true">
+          →
+        </span>
+      </a>
+    </div>
+  </footer>
+  <div class="cfg_volet-fond" data-zone="volet-fond">
+  </div>
+  <aside class="cfg_volet" aria-labelledby="cfg-volet-titre" aria-hidden="true" role="dialog" data-zone="volet">
+    <div class="cfg_volet-haut">
+      <span class="cfg_label" data-volet="rubrique">
+        Rubrique
+      </span>
+      <a class="cfg_rond" aria-label="Fermer le panneau" data-action="fermer-volet" type="button">
+        ×
+      </a>
+    </div>
+    <div class="cfg_volet-defile">
+      <div class="cfg_volet-photo" data-volet="photo">
+      </div>
+      <div class="cfg_volet-intro">
+        <h2 class="cfg_h2" id="cfg-volet-titre" data-volet="titre">
+          Nom de l&#x27;option
+        </h2>
+        <p class="cfg_volet-prix" data-volet="prix">
+          0
+           
+          €
+        </p>
+        <p class="cfg_chapo" data-volet="description">
+          Description de l&#x27;option.
+        </p>
+      </div>
+      <p class="cfg_chapo" data-volet="aide">
+        Texte d&#x27;aide de l&#x27;option.
+      </p>
+      <div class="cfg_volet-bloc" data-volet="versions">
+        <span class="cfg_label" data-volet="libelle-versions">
+          Versions
+        </span>
+        <div class="cfg_segments" data-liste="versions">
+        </div>
+      </div>
+      <div class="cfg_alerte" data-volet="alerte">
+        Avertissement réglementaire.
+      </div>
+      <p class="cfg_motif" data-volet="motif">
+        Motif d&#x27;indisponibilité.
+      </p>
+    </div>
+    <div class="cfg_volet-bas">
+      <a class="cfg_btn fantome petit" data-action="volet-3d" type="button">
+        Voir dans le van
+      </a>
+      <a class="cfg_btn petit" data-lib-choisir="Choisir ce modèle" data-lib-retirer="Retirer de ma configuration" data-lib-ajouter="Ajouter à ma configuration" data-action="volet-basculer" type="button">
+        Ajouter à ma configuration
+      </a>
+    </div>
+  </aside>
+  <div class="cfg_toast" aria-live="polite" role="status" data-zone="toast">
+    <span class="cfg_toast-texte" data-toast="texte">
+      Message bref
+    </span>
+    <a class="cfg_toast-action" data-toast="action" type="button">
+      Annuler
+    </a>
+  </div>
+  <div class="cfg_bulle" role="note" data-zone="bulle">
+    <span data-bulle="texte">
+      Définition du terme
+    </span>
+    <a class="cfg_bulle-fermer" aria-label="Fermer" data-action="fermer-bulle" type="button">
+      ×
+    </a>
+  </div>
+  <div data-zone="modales">
+    <dialog class="cfg_modale" aria-labelledby="cfg-devis-titre" data-modale="devis" class="cfg_modale">
+      <div class="cfg_modale-corps">
+        <div class="cfg_modale-tete">
+          <h2 class="cfg_texte-moyen" id="cfg-devis-titre">
+            Détail du devis indicatif
+          </h2>
+          <a class="cfg_rond" aria-label="Fermer le détail" data-action="fermer-modale" type="button">
+            ×
+          </a>
+        </div>
+        <div class="cfg_recap" data-liste="devis">
+        </div>
+        <div class="cfg_modale-pied">
+          <span class="cfg_sous">
+            Prix indicatif. Devis personnalisé sous 48h.
+          </span>
+          <a class="cfg_lien-petit" data-aller-groupe="recap" type="button">
+            Voir le récapitulatif ›
+          </a>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="cfg_modale" aria-labelledby="cfg-montage-titre" data-modale="montage" class="cfg_modale">
+      <div class="cfg_modale-corps">
+        <h2 class="cfg_h2" id="cfg-montage-titre">
+          Ces options demandent la pose atelier
+        </h2>
+        <p class="cfg_chapo">
+          Sans la pose par l&#x27;atelier Kapam, elles seront retirées de votre configuration :
+        </p>
+        <div class="cfg_recap" data-liste="alerte-montage">
+        </div>
+        <div class="cfg_modale-actions">
+          <a class="cfg_btn fantome petit" data-montage-alerte="garder" type="button">
+            Garder la pose atelier
+          </a>
+          <a class="cfg_btn petit" data-montage-alerte="retirer" type="button">
+            Passer en kit et les retirer
+          </a>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="cfg_modale" aria-labelledby="cfg-proposition-titre" data-modale="proposition" class="cfg_modale">
+      <div class="cfg_modale-corps">
+        <div class="cfg_modale-photo" data-proposition="photo">
+        </div>
+        <h2 class="cfg_h2" id="cfg-proposition-titre" data-proposition="titre">
+          Nom de l&#x27;option
+        </h2>
+        <p class="cfg_chapo" data-texte-finition="Cette option existe seulement en finition {finition}." data-texte-atelier="Cette option se fait seulement avec la pose par l&#x27;atelier Kapam : l&#x27;atelier monte alors tout votre aménagement, en Gironde." data-proposition="texte">
+          Cette option se fait seulement avec la pose par l&#x27;atelier Kapam
+           
+          : l&#x27;atelier monte alors tout votre aménagement, en Gironde.
+        </p>
+        <ul class="cfg_detail-ajout" data-liste="detail-proposition">
+        </ul>
+        <div class="cfg_modale-actions">
+          <a class="cfg_btn fantome petit" data-proposition="non" type="button">
+            Non merci
+          </a>
+          <a class="cfg_btn petit" data-lib-finition="Passer en finition {finition}" data-lib-atelier="Passer à la pose atelier" data-proposition="oui" type="button">
+            Passer à la pose atelier
+          </a>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="cfg_modale cfg_modale-large" aria-labelledby="cfg-comparatif-titre" data-modale="comparatif" class="cfg_modale cfg_modale-large">
+      <div class="cfg_modale-corps">
+        <div class="cfg_modale-tete">
+          <h2 class="cfg_h2" id="cfg-comparatif-titre">
+            Comparer les kits
+          </h2>
+          <a class="cfg_rond" aria-label="Fermer" data-action="fermer-modale" type="button">
+            ×
+          </a>
+        </div>
+        <div class="cfg_defile-tableau" data-liste="comparatif">
+        </div>
+      </div>
+    </dialog>
+    <dialog class="cfg_modale" aria-labelledby="cfg-zero-titre" data-modale="zero" class="cfg_modale">
+      <div class="cfg_modale-corps">
+        <h2 class="cfg_h2" id="cfg-zero-titre">
+          Repartir de zéro ?
+        </h2>
+        <p class="cfg_chapo">
+          Toute votre configuration est effacée de ce navigateur. Vous repartez du choix du véhicule.
+        </p>
+        <div class="cfg_modale-actions">
+          <a class="cfg_btn fantome petit" data-zero="annuler" type="button">
+            Annuler
+          </a>
+          <a class="cfg_btn petit" data-zero="ok" type="button">
+            Tout effacer et recommencer
+          </a>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="cfg_modale" aria-labelledby="cfg-sauver-titre" data-modale="sauver" class="cfg_modale">
+      <div class="cfg_modale-corps">
+        <h2 class="cfg_h2" id="cfg-sauver-titre">
+          Recevoir ma configuration
+        </h2>
+        <p class="cfg_chapo">
+          Vous recevez le lien de votre configuration et son récapitulatif en PDF.
+        </p>
+        <div class="cfg_modale-form">
+          <form data-form="sauver">
+            <label class="cfg_sous">
+              Adresse e-mail
+            </label>
+            <input class="cfg_champ" id="cfg-sauver-email" autocomplete="email" data-sauver-champ="email">
+          </form>
+          <div>
+            <div>
+              Thank you! Your submission has been received!
+            </div>
+          </div>
+          <div>
+            <div>
+              Oops! Something went wrong while submitting the form.
+            </div>
+          </div>
+        </div>
+        <p class="cfg_sous" data-sauver="retour">
+        </p>
+        <div class="cfg_modale-actions">
+          <a class="cfg_btn fantome petit" data-action="fermer-modale" type="button">
+            Fermer
+          </a>
+          <a class="cfg_btn petit" data-sauver="envoyer" type="button">
+            Envoyer
+          </a>
+        </div>
+      </div>
+    </dialog>
+  </div>
+</main>
+<div class="hide" aria-hidden="true" data-gabarits="v11">
+  <a class="cfg_carte" aria-pressed="false" data-gabarit="marque" type="button">
+    <span class="cfg_carte-visuel" data-champ="logo">
+    </span>
+    <span class="cfg_carte-corps">
+      <span class="cfg_carte-titre" data-champ="nom">
+        Marque
+      </span>
+      <span class="cfg_sous" data-champ="nombre">
+        3 modèles
+      </span>
+    </span>
+  </a>
+  <div class="cfg_ligne-vehicule" data-gabarit="vehicule">
+    <span class="cfg_vignette" data-champ="photo">
+    </span>
+    <span class="cfg_ligne-vehicule-nom">
+      <span class="cfg_ligne-vehicule-titre" data-champ="nom">
+        Modèle
+      </span>
+      <span class="cfg_annees" data-champ="annees">
+        Depuis 2014
+      </span>
+    </span>
+    <span class="cfg_longueurs" data-liste="longueurs">
+      <a class="cfg_longueur" aria-pressed="false" data-gabarit="longueur" type="button">
+        L1H1
+      </a>
+    </span>
+  </div>
+  <a class="cfg_choix" aria-pressed="false" data-gabarit="kit" type="button">
+    <span class="cfg_radio">
+    </span>
+    <span class="cfg_kit-visuel" data-champ="photo">
+    </span>
+    <span class="cfg_choix-corps">
+      <span class="cfg_kit-titre" data-champ="nom">
+        Kit Travel
+      </span>
+      <span class="cfg_sous" data-champ="sous">
+        Le plus complet · 13 options
+      </span>
+      <span class="cfg_prix" data-champ="prix">
+        dès 0
+         
+        €
+      </span>
+    </span>
+  </a>
+  <a class="cfg_choix" aria-pressed="false" data-gabarit="finition" type="button">
+    <span class="cfg_radio">
+    </span>
+    <span class="cfg_texture" data-champ="photo">
+    </span>
+    <span class="cfg_choix-corps">
+      <span class="cfg_choix-titre" data-champ="nom">
+        Finition
+      </span>
+      <span class="cfg_sous" data-champ="sous">
+        Description de la finition
+      </span>
+      <span class="cfg_prix" data-champ="prix">
+        0
+         
+        €
+      </span>
+    </span>
+  </a>
+  <a class="cfg_carte-ex" data-gabarit="exemple" type="button">
+    <span class="cfg_carte-ex-ico" data-champ="icone">
+    </span>
+    <span class="cfg_ligne-titre" data-champ="titre">
+      Week-end
+    </span>
+    <span class="cfg_sous" data-champ="detail">
+      Travel + 2 options
+    </span>
+    <span class="cfg_carte-ex-prix" data-champ="prix">
+      0
+       
+      €
+    </span>
+  </a>
+  <div class="cfg_note" data-gabarit="note">
+    Texte de la note.
+  </div>
+  <div class="cfg_sous-groupe" data-gabarit="sous-groupe">
+    <a class="cfg_sous-entete" aria-expanded="false" data-action="basculer-sous" type="button">
+      <span data-champ="titre">
+        Rubrique
+      </span>
+      <span class="cfg_sous-compte" data-champ="compte">
+        0 sur 4
+      </span>
+      <span class="cfg_chevron">
+      </span>
+    </a>
+    <div class="cfg_sous-corps" data-corps="">
+      <div class="cfg_pile" data-liste="lignes">
+      </div>
+    </div>
+  </div>
+  <div class="cfg_ligne" data-gabarit="ligne-option">
+    <span class="cfg_case" aria-label="Ajouter à mon devis" tabindex="0" aria-checked="false" role="checkbox" data-champ="case">
+      ✓
+    </span>
+    <span class="cfg_vignette-opt" data-champ="photo">
+    </span>
+    <span class="cfg_ligne-corps">
+      <span class="cfg_ligne-tete">
+        <span class="cfg_ligne-titre" data-champ="titre">
+          Nom de l&#x27;option
+        </span>
+        <span class="cfg_prix-l" data-champ="prix">
+          0
+           
+          €
+        </span>
+      </span>
+      <span class="cfg_sous" data-champ="sous">
+        Description courte de l&#x27;option
+      </span>
+      <span class="cfg_marques" data-champ="marque">
+        <span class="cfg_badge-doux" data-champ="badge">
+          Avec la pose atelier
+        </span>
+        <a class="cfg_lien-petit" data-champ="lien-formule" type="button">
+          Voir la formule ›
+        </a>
+      </span>
+      <span class="cfg_alerte" data-champ="alerte">
+        Avertissement réglementaire.
+      </span>
+    </span>
+    <a class="cfg_info" aria-expanded="false" aria-label="En savoir plus" data-action="volet" type="button">
+      i
+    </a>
+    <div class="cfg_ligne-suite" data-champ="suite">
+      <span class="cfg_sous" data-champ="libelle-suite">
+        Version
+      </span>
+      <div class="cfg_segments" data-liste="segments">
+      </div>
+    </div>
+  </div>
+  <details class="cfg_indispo" data-gabarit="indispo" class="cfg_indispo">
+    <summary class="cfg_indispo-resume" data-champ="resume" class="cfg_indispo-resume">
+      2 options non disponibles avec votre configuration
+    </summary>
+    <div class="cfg_pile" data-liste="lignes">
+      <div class="cfg_ligne-indispo" data-gabarit="ligne-indispo">
+        <span class="cfg_ligne-indispo-nom" data-champ="nom">
+          Nom de l&#x27;option
+        </span>
+        <span class="cfg_sous" data-champ="pourquoi">
+          Non disponible avec votre configuration.
+        </span>
+      </div>
+    </div>
+  </details>
+  <a class="cfg_segment" aria-pressed="false" data-gabarit="segment" type="button">
+    <span data-champ="libelle">
+      Version
+    </span>
+    <span class="cfg_segment-prix" data-champ="ecart">
+      +
+       
+      0
+       
+      €
+    </span>
+  </a>
+  <div class="cfg_ajout" data-gabarit="ajout-variante">
+    <a class="cfg_btn-ajout" data-champ="ajouter" type="button">
+      <span aria-hidden="true">
+        +
+      </span>
+      <span data-champ="libelle">
+        Variante
+      </span>
+      <span class="cfg_segment-prix" data-champ="ecart">
+        +
+         
+        0
+         
+        €
+      </span>
+    </a>
+    <span class="cfg_ajoute" data-champ="ajoute">
+      <span aria-hidden="true">
+        ✓
+      </span>
+      <span data-champ="libelle">
+        Variante
+      </span>
+    </span>
+    <a class="cfg_lien-petit" data-champ="retirer" type="button">
+      Retirer
+    </a>
+  </div>
+  <div class="cfg_nuancier" data-gabarit="nuancier">
+    <div class="cfg_nuancier-tete">
+      <span class="cfg_label" data-champ="titre">
+        Coloris
+      </span>
+      <span class="cfg_nuancier-choisi" data-champ="choisi">
+        Aucun coloris choisi
+      </span>
+    </div>
+    <div class="cfg_pastilles" data-liste="gammes">
+      <a class="cfg_pastille" aria-pressed="false" data-gabarit="pastille" type="button">
+        <span class="cfg_echantillon" data-champ="echantillon">
+        </span>
+        <span class="cfg_pastille-lib" data-champ="nom">
+          Gamme
+        </span>
+        <span class="cfg_sous" data-champ="sous">
+        </span>
+      </a>
+    </div>
+    <div class="cfg_filtres" data-liste="familles">
+      <a class="cfg_puce" aria-pressed="false" data-gabarit="filtre" type="button">
+        <span data-champ="nom">
+          Famille
+        </span>
+      </a>
+    </div>
+    <div class="cfg_decors" data-liste="decors">
+      <a class="cfg_decor" aria-pressed="false" data-gabarit="decor" type="button">
+      </a>
+    </div>
+    <span class="cfg_sous" data-champ="note">
+    </span>
+  </div>
+  <div class="cfg_pack" data-gabarit="pack">
+    <div class="cfg_pack-tete" data-action="basculer-pack">
+      <span class="cfg_case" tabindex="0" aria-checked="false" role="checkbox" data-champ="case">
+        ✓
+      </span>
+      <span class="cfg_pack-titre">
+        <span data-champ="titre">
+          Nom du pack
+        </span>
+        <span class="cfg_sous" data-champ="accroche">
+          Accroche du pack
+        </span>
+      </span>
+      <span class="cfg_sous" data-champ="compte">
+        0 sur 3
+      </span>
+      <span class="cfg_prix-l" data-champ="prix">
+        0
+         
+        €
+      </span>
+    </div>
+    <div class="cfg_pile" data-liste="lignes">
+    </div>
+  </div>
+  <div class="cfg_choix-modele" data-gabarit="choix-modele">
+    <div class="cfg_choix-modele-tete" data-action="basculer-choix">
+      <span class="cfg_case" tabindex="0" aria-checked="false" role="checkbox" data-champ="case">
+        ✓
+      </span>
+      <span class="cfg_ligne-corps">
+        <span class="cfg_ligne-tete">
+          <span class="cfg_ligne-titre" data-champ="titre">
+            Équipement
+          </span>
+          <span class="cfg_prix-l" data-champ="prix">
+            0
+             
+            €
+          </span>
+        </span>
+        <span class="cfg_sous" data-champ="sous">
+          Choisissez le modèle
+        </span>
+      </span>
+    </div>
+    <div class="cfg_modeles" role="radiogroup" data-liste="modeles">
+      <div class="cfg_modele" tabindex="0" aria-checked="false" role="radio" data-gabarit="modele">
+        <span class="cfg_modele-vignette" data-champ="photo">
+        </span>
+        <span class="cfg_ligne-titre" data-champ="nom">
+          Modèle
+        </span>
+        <span class="cfg_sous" data-champ="desc">
+          Description du modèle
+        </span>
+        <span class="cfg_badge-doux" data-champ="reco">
+        </span>
+        <span class="cfg_modele-prix" data-champ="prix">
+          0
+           
+          €
+        </span>
+        <a class="cfg_info" aria-label="En savoir plus" data-action="volet" type="button">
+          i
+        </a>
+      </div>
+    </div>
+  </div>
+  <a class="cfg_choix" aria-pressed="false" data-gabarit="formule" type="button">
+    <span class="cfg_radio">
+    </span>
+    <span class="cfg_choix-corps">
+      <span class="cfg_choix-titre" data-champ="nom">
+        Formule
+      </span>
+      <span class="cfg_sous" data-champ="sous">
+        Description de la formule
+      </span>
+      <span class="cfg_formule-montant" data-champ="montant">
+        0
+         
+        €
+      </span>
+      <span class="cfg_sous" data-champ="prep">
+      </span>
+      <span class="cfg_formule-alerte" data-champ="alerte">
+      </span>
+    </span>
+  </a>
+  <div data-gabarit-groupe="recap">
+    <div class="cfg_recap-section" data-gabarit="recap-section">
+      <span class="cfg_label" data-champ="titre">
+        Section
+      </span>
+      <a class="cfg_lien-petit" data-champ="modifier" type="button">
+        Modifier
+      </a>
+    </div>
+    <div class="cfg_recap-ligne" data-gabarit="recap-ligne">
+      <span class="cfg_recap-lib">
+        <span data-champ="libelle">
+          Libellé
+        </span>
+        <span class="cfg_sous" data-champ="detail">
+        </span>
+      </span>
+      <span class="cfg_recap-montant" data-champ="montant">
+        0
+         
+        €
+      </span>
+    </div>
+    <div class="cfg_recap-total" data-gabarit="recap-total">
+      <span data-champ="libelle">
+        Total indicatif
+      </span>
+      <span data-champ="montant">
+        0
+         
+        €
+      </span>
+    </div>
+    <ul class="cfg_detail-ajout">
+      <li class="cfg_detail-ligne" data-gabarit="detail-ajout">
+        <span class="cfg_recap-lib">
+          <span data-champ="libelle">
+            Libellé
+          </span>
+          <span class="cfg_sous" data-champ="sous">
+          </span>
+        </span>
+        <span class="cfg_prix-l" data-champ="montant">
+          +
+           
+          0
+           
+          €
+        </span>
+      </li>
+    </ul>
+  </div>
+  <div class="cfg_carte-plus" data-gabarit="carte-plus">
+    <div class="cfg_carte-plus-act" aria-pressed="false" tabindex="0" role="button" data-champ="act">
+      <span class="cfg_carte-plus-img" data-champ="photo">
+      </span>
+      <span class="cfg_carte-plus-txt">
+        <span class="cfg_ligne-titre" data-champ="nom">
+          Accessoire
+        </span>
+        <span class="cfg_sous" data-champ="prix">
+          0
+           
+          €
+        </span>
+      </span>
+      <span class="cfg_carte-plus-plus" aria-hidden="true" data-champ="plus">
+        +
+      </span>
+    </div>
+    <a class="cfg_info" aria-label="En savoir plus" data-action="volet" type="button">
+      i
+    </a>
+  </div>
+  <a class="cfg_carte-sugg" data-gabarit="suggestion" type="button">
+    <span class="cfg_carte-sugg-img" data-champ="photo">
+    </span>
+    <span class="cfg_ligne-titre" data-champ="nom">
+      Option
+    </span>
+    <span class="cfg_sous" data-champ="prix">
+      0
+       
+      €
+    </span>
+    <span class="cfg_carte-sugg-plus" aria-hidden="true">
+      +
+    </span>
+  </a>
+  <div class="cfg_comparatif" data-gabarit="comparatif">
+    <div class="cfg_comparatif-tete" data-gabarit="comparatif-tete">
+      <span class="cfg_comparatif-photo" data-champ="photo">
+      </span>
+      <span data-champ="nom">
+        Kit
+      </span>
+    </div>
+    <div class="cfg_comparatif-rang" data-gabarit="comparatif-rang">
+      Salon
+    </div>
+    <div class="cfg_comparatif-cell" data-gabarit="comparatif-cell">
+      Valeur
+    </div>
+    <div class="cfg_comparatif-cell" data-gabarit="comparatif-action">
+      <a class="cfg_btn fantome petit" data-lib-choisi="Choisi" data-lib-choisir="Choisir" data-action="choisir-kit" type="button">
+        Choisir
+      </a>
+    </div>
+  </div>
+</div>

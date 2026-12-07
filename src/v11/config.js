@@ -1,0 +1,92 @@
+/**
+ * Tables de la v11 qui ne sont pas (encore) dans le CMS. Reprises du prototype v11 (01/12/2026).
+ * Les options y sont désignées par le slug de leur nom : à remplacer par des champs CMS
+ * (« Onglet », « Zone », « Choix exclusif », « Pack ») dès qu'ils existent. Compositions à valider par Willy.
+ */
+import { slugifier } from '../catalogue.js'
+
+const s = (noms) => noms.map(slugifier)
+
+/** Étapes de la page, dans l'ordre (valeur de data-etape). */
+export const ETAPES = ['1.1', '1.2', '2.1', '3.1', '3.2']
+
+/** Onglets de l'étape 2.1. */
+export const GROUPES = [
+  { id: 'kit', titre: 'Kit et finition', court: 'Kit' },
+  { id: 'couleurs', titre: 'Couleurs et tissus', court: 'Couleurs' },
+  { id: 'accessoires', titre: 'Accessoires du kit', court: 'Accessoires' },
+  { id: 'preparation', titre: 'Préparation intérieure', court: 'Préparation' },
+  { id: 'autonomie', titre: 'Autonomie', court: 'Autonomie' },
+  { id: 'montage', titre: 'Montage', court: 'Montage' },
+  { id: 'recap', titre: 'Récapitulatif', court: 'Récap' },
+]
+
+/** Sous-sections par onglet, dans l'ordre d'affichage. « noms » = slugs des noms d'options, dans l'ordre. */
+export const SOUS_SECTIONS = {
+  accessoires: [
+    { id: 'z:cuisine', titre: 'Cuisine', noms: s(['Tiroir de rangement (avec ou sans réchaud gaz)', 'Réchaud gaz portable seul', 'Tablette cuisine', 'Tablette cuisine MADO', 'Grand support élastique (crédence)', 'Grand support élastique (cuisine Mado)']) },
+    { id: 'z:banquette', titre: 'Banquette & lit', noms: s(['Mousses haute densité (surclassement)', 'Rallonge de lit 30×60', 'Banquette en U amovible', 'Trépied Fiamma']) },
+    { id: 'z:rangements', titre: 'Rangements', noms: s(['Meuble haut 2 placards', 'Supports muraux (la paire)', 'Trappe Caisson D', 'Porte accès latérale gauche', 'Petit meuble 3 étagères', 'Tablette ARRD MADO', 'Miroir rond 30 cm']) },
+    { id: 'z:colonne', titre: 'Colonne', noms: s(['Frigo Vitrifrigo c51i', 'Frigo WAECO NRX50', 'Porte placard frigo', 'Tablette console frigo', 'WC Chimique', 'Toilette sèche BOXIO', 'Porte placard WC', 'Pack douchette 40L']) },
+  ],
+  preparation: [
+    { id: 'p:vitrage', titre: 'Vitrage', noms: s(['Vitrage du véhicule']) },
+    { id: 'p:isolation', titre: 'Isolation', noms: s(['Isolation chanvre / laine de mouton']) },
+    { id: 'p:aeration', titre: 'Aération', noms: s(['Aérateur de toit inox', 'Grilles aération 74mm']) },
+    { id: 'p:parois', titre: 'Habillage', noms: s(['Pack habillage parois / portes / plafond', 'Kit fixation rideaux']) },
+    { id: 'p:plancher', titre: 'Plancher', noms: s(['Plancher Superpan H-Deck 12mm', 'Marchepied latéral', 'Finitions retrait séparation']) },
+    { id: 'p:decoration', titre: 'Murs et sols', noms: s(['Décoration parois et portes', 'Décoration plancher']) },
+  ],
+  autonomie: [
+    { id: 'a:electricite', titre: 'Électricité', noms: s(['Pack Lithium 100Ah BT', 'Batterie Lithium 100Ah BT', 'Pack Éclairage LED', 'Prise USB + Voltmètre', 'Coffret électrique', 'Pack Prise EXT 230V', 'Chargeur de batterie', 'Pack Convertisseur 12v→220v', 'Prise allume-cigare', 'Pack Solaire souple 210W']) },
+    { id: 'a:eau', titre: 'Eau', noms: s(['Évier bol rond + bonde', 'Robinet contacteur 12v', 'Water Pack cuisine 20L']) },
+    { id: 'a:electromenager', titre: 'Électroménager', noms: s(['Plaque induction 1 foyer', 'Téléviseur LED 12V']) },
+    { id: 'a:chauffage', titre: 'Chauffage', noms: s(['Chauffage stationnaire Autoterm Air 2D', 'Chauffage stationnaire Eberspächer Airtronic D2']) },
+  ],
+}
+export const SOUS_AUTRES = {
+  accessoires: { id: 'z:autres', titre: 'Autres options du kit', noms: [] },
+  preparation: { id: 'p:autres', titre: 'Autres travaux', noms: [] },
+  autonomie: { id: 'a:autres', titre: 'Autres équipements', noms: [] },
+}
+
+/** Valeur du futur champ CMS « Onglet » (en slug) → onglet. */
+export const ONGLET_ID = {
+  'couleurs-et-tissus': 'couleurs', 'accessoires-du-kit': 'accessoires', 'preparation-interieure': 'preparation',
+  autonomie: 'autonomie', montage: 'montage', recapitulatif: 'recap',
+}
+/** Repli : section CMS actuelle → onglet. */
+export const ONGLET_DE_SECTION = {
+  'options-du-kit': 'accessoires', 'vitrage-isolation-aeration': 'preparation', 'parois-plafond-plancher': 'preparation',
+  electricite: 'autonomie', 'mise-en-eau': 'autonomie', 'wc-electromenager': 'autonomie', chauffage: 'autonomie', accessoires: 'recap',
+}
+
+/** Choix exclusifs : un seul modèle à la fois. Le premier est proposé d'office. */
+export const CHOIX_EXCLUSIFS = [
+  { id: 'frigo', titre: 'Frigo', sous: 'Deux modèles à compression, 12/24 V', noms: s(['Frigo Vitrifrigo c51i', 'Frigo WAECO NRX50']) },
+  { id: 'wc', titre: 'WC', sous: 'Deux systèmes, un seul au choix', noms: s(['WC Chimique', 'Toilette sèche BOXIO']) },
+  { id: 'chauffage', titre: 'Chauffage stationnaire', sous: 'Au gazole, moteur coupé · fourniture et pose', noms: s(['Chauffage stationnaire Autoterm Air 2D', 'Chauffage stationnaire Eberspächer Airtronic D2']) },
+  { id: 'batterie', titre: 'Batterie lithium 100 Ah', sous: 'Avec ou sans recharge en roulant', noms: s(['Pack Lithium 100Ah BT', 'Batterie Lithium 100Ah BT']), reco: slugifier('Pack Lithium 100Ah BT') },
+]
+
+/** Packs de zone : somme des options gardées, sans remise. « #frigo » = un emplacement de choix exclusif. */
+export const PACKS = [
+  { id: 'cuisine', titre: 'Cuisine', sous: 'z:cuisine', noms: s(['Tiroir de rangement (avec ou sans réchaud gaz)', 'Tablette cuisine', 'Tablette cuisine MADO', 'Grand support élastique (crédence)', 'Grand support élastique (cuisine Mado)']) },
+  { id: 'banquette', titre: 'Banquette & lit', sous: 'z:banquette', noms: s(['Mousses haute densité (surclassement)', 'Rallonge de lit 30×60', 'Banquette en U amovible', 'Trépied Fiamma']) },
+  { id: 'rangements', titre: 'Rangements', sous: 'z:rangements', noms: s(['Meuble haut 2 placards', 'Supports muraux (la paire)', 'Trappe Caisson D', 'Porte accès latérale gauche', 'Petit meuble 3 étagères', 'Tablette ARRD MADO', 'Miroir rond 30 cm']) },
+  { id: 'colonne', titre: 'Colonne', sous: 'z:colonne', noms: ['#frigo', ...s(['Tablette console frigo']), '#wc', ...s(['Porte placard WC', 'Pack douchette 40L'])] },
+  { id: 'autonomie', titre: 'Autonomie électrique', sous: 'a:electricite', accroche: "L'essentiel pour vivre à bord.", hors: 'Selon votre usage', noms: ['#batterie', ...s(['Pack Éclairage LED', 'Prise USB + Voltmètre'])] },
+  { id: 'eau', titre: 'Eau', sous: 'a:eau', accroche: "L'évier, son robinet et la réserve d'eau.", noms: s(['Évier bol rond + bonde', 'Robinet contacteur 12v', 'Water Pack cuisine 20L']) },
+]
+
+/** Les trois formules de montage. */
+export const FORMULES = [
+  { id: 'soi-meme', nom: 'En kit, je monte moi-même', sous: 'Kapam vous livre le kit prêt à poser, avec la notice.', prep: 'Préparation du fourgon à votre charge : isolation, habillage, plafond, aérations, électricité.' },
+  { id: 'atelier', nom: "Posé par l'atelier", sous: 'Vous récupérez un van terminé, prêt à partir.' },
+  { id: 'conseil', nom: 'Je ne sais pas encore, conseillez-moi', sous: 'Un conseiller Kapam vous aide à choisir. Le devis présentera les deux formules.' },
+]
+export const LIB_MONTAGE_COURT = { 'soi-meme': 'En kit', atelier: 'Pose atelier', conseil: 'Montage à définir' }
+export const LIB_MONTAGE = { 'soi-meme': 'En kit, monté par vous', atelier: "Posé par l'atelier", conseil: 'À définir avec un conseiller' }
+
+/** Recherche : mots du client → mots du catalogue. */
+export const SYNONYMES = { douche: 'douchette', frigo: 'frigo refrigerateur', toilette: 'wc toilette', toilettes: 'wc toilette', solaire: 'solaire panneau', usb: 'usb prise' }

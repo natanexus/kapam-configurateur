@@ -1,0 +1,994 @@
+/**
+ * Vues de la v11 (prototype du 01/12/2026) pour la page Webflow « Configurateur ».
+ * La page porte la structure (main[data-config="v11"]) et les gabarits cachés ([data-gabarits="v11"]) ;
+ * ce module clone les gabarits, remplit les [data-champ] et pose les états par classes :
+ * selectionne, bloque, inclus, ouvert, masque. Aucune mise en forme n'est écrite ici.
+ */
+import * as R from '../regles.js'
+import { euros, eurosOu, pluriel, recapTexte } from '../format.js'
+import { TEXTES, SECTION_SERVICES, SLUG_BICOLORE, GAMMES_STRATIFIE, HOUSSES, TEINTES_FINITION } from '../config.js'
+import { slugifier } from '../catalogue.js'
+import {
+  ETAPES, GROUPES, SOUS_SECTIONS, SOUS_AUTRES, ONGLET_ID, ONGLET_DE_SECTION, CHOIX_EXCLUSIFS, PACKS,
+  FORMULES, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
+} from './config.js'
+
+/* ------------------------------------------------------------ outils DOM --- */
+
+const $ = (sel, r) => (r ? r.querySelector(sel) : null)
+const $$ = (sel, r) => (r ? Array.from(r.querySelectorAll(sel)) : [])
+const montrer = (el, oui) => { if (el) el.classList.toggle('masque', !oui) }
+const vider = (el) => { while (el.firstChild) el.removeChild(el.firstChild) }
+const texte = (r, champ, t) => { for (const el of $$(`[data-champ="${champ}"]`, r)) el.textContent = t ?? '' }
+const texteOuRien = (r, champ, t) => { for (const el of $$(`[data-champ="${champ}"]`, r)) { el.textContent = t ?? ''; montrer(el, !!t) } }
+const norm = (t) => slugifier(t).replace(/-/g, ' ')
+const cle = (o) => slugifier(o.nom)
+const publiable = (o) => o.statut !== 'retire' && o.statut !== 'a-creer' && o.montage !== 'impose'
+const somme = (l) => l.reduce((t, x) => t + (R.num(x) ? x : 0), 0)
+const anneesLisibles = (m) => String(m || '').trim()
+  .replace(/^post-(\d{4})$/i, 'Depuis $1').replace(/^(\d{4})\s*\+$/, 'Depuis $1').replace(/^≤\s*(\d{4})$/, "Jusqu'à $1")
+
+/** États d'un élément cliquable : classes combinées + ARIA (les « boutons » Webflow sont des blocs lien). */
+function etatChoix(el, { selectionne = false, bloque = false, inclus = false } = {}) {
+  if (!el) return
+  for (const x of [el, ...$$(':scope > .cfg_radio', el)]) {
+    x.classList.toggle('selectionne', selectionne); x.classList.toggle('bloque', bloque); x.classList.toggle('inclus', inclus)
+  }
+  if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', String(selectionne))
+  if (el.hasAttribute('aria-checked')) el.setAttribute('aria-checked', String(selectionne || inclus))
+  if (bloque || inclus) el.setAttribute('aria-disabled', 'true'); else el.removeAttribute('aria-disabled')
+}
+
+/* ------------------------------------------------------------ application --- */
+
+/**
+ * @param {{ document: Document, catalogue: object, etat: object, sauver?: (etat) => void, effacer?: () => void }} o
+ */
+export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = () => {}, effacer = () => {} }) {
+  const racine = $('[data-config="v11"]', doc)
+  const gabarits = $('[data-gabarits="v11"]', doc)
+  const form = $('#demande-devis', doc) ?? $('[data-zone="contact"] form', racine)
+  let etat = etat0
+  let etapeAffichee = null
+  let recherche = ''
+  let voletSlug = null
+  let minuterieToast = null
+
+  /* ---------------------------------------------------------- gabarits --- */
+
+  const gab = (nom) => {
+    const g = $(`[data-gabarit="${nom}"]`, gabarits) ?? $(`[data-gabarit="${nom}"]`, doc)
+    if (!g) throw new Error(`Gabarit « ${nom} » introuvable`)
+    const c = g.cloneNode(true)
+    c.removeAttribute('data-gabarit')
+    for (const x of $$('[data-gabarit]', c)) x.remove()
+    accessibles(c)
+    return c
+  }
+  /** Les boutons construits dans Webflow sont des blocs lien sans href : on les rend atteignables au clavier. */
+  function accessibles(r) {
+    for (const a of [r, ...$$('a[type="button"], a:not([href])', r)]) {
+      if (a.tagName !== 'A' || a.hasAttribute('href')) continue
+      if (!a.hasAttribute('role')) a.setAttribute('role', 'button')
+      if (!a.hasAttribute('tabindex')) a.setAttribute('tabindex', '0')
+    }
+  }
+  const remplir = (conteneur, elements) => { if (!conteneur) return; vider(conteneur); for (const el of elements) if (el) conteneur.appendChild(el) }
+  const liste = (nom, r = racine) => $(`[data-liste="${nom}"]`, r)
+
+  function image(conteneur, src, alt = '', ajustement = 'cover') {
+    if (!conteneur) return
+    let img = conteneur.tagName === 'IMG' ? conteneur : $('img', conteneur)
+    if (!src) { if (img && img !== conteneur) img.remove(); return }
+    if (!img) {
+      img = doc.createElement('img')
+      Object.assign(img.style, { width: '100%', height: '100%', objectFit: ajustement, display: 'block' })
+      conteneur.appendChild(img)
+    }
+    img.src = src; img.alt = alt; img.loading = 'lazy'; img.decoding = 'async'
+  }
+
+  /* ------------------------------------------------------------- données --- */
+
+  const v = () => R.vehicule(etat, cat)
+  const nomMarque = (slug) => cat.par.marques.get(slug)?.nom ?? slug ?? ''
+  const nomVehicule = (x) => `${nomMarque(x.marque)} ${x.modele}`
+  const vehiculesActifs = () => cat.vehicules.filter((x) => x.statut !== 'retire')
+  const pret = () => !!(R.kit(etat, cat) && R.finition(etat, cat))
+  const dispo = (o) => R.disponibilite(o, etat, cat)
+  const parCle = new Map(cat.options.filter(publiable).map((o) => [cle(o), o]))
+
+  /** Place d'une option dans l'étape 2.1 : champs CMS « Onglet » / « Zone » s'ils existent, sinon le nom, sinon la section. */
+  const places = new Map()
+  function placeDe(o) {
+    if (places.has(o.slug)) return places.get(o.slug)
+    const parNom = (l) => l.find((x) => x.noms.includes(cle(o)))
+    let p
+    const g = ONGLET_ID[slugifier(o.onglet)]
+    if (o.section === SECTION_SERVICES) p = { g: 'montage' }
+    else if (o.finitions.length) p = { g: 'couleurs' }
+    else if (g) {
+      const l = SOUS_SECTIONS[g]
+      const r = l && (l.find((x) => slugifier(x.titre) === slugifier(o.zone)) || parNom(l))
+      p = l ? { g, s: (r || SOUS_AUTRES[g]).id } : { g }
+    } else {
+      for (const [id, l] of Object.entries(SOUS_SECTIONS)) { const r = parNom(l); if (r) { p = { g: id, s: r.id }; break } }
+      if (!p) { const repli = ONGLET_DE_SECTION[o.section] || 'accessoires'; p = SOUS_AUTRES[repli] ? { g: repli, s: SOUS_AUTRES[repli].id } : { g: repli } }
+    }
+    places.set(o.slug, p)
+    return p
+  }
+
+  /** Options proposables d'un onglet, avec leur disponibilité et leur sous-section. */
+  function lignesGroupe(g) {
+    const rang = (o) => {
+      const l = (SOUS_SECTIONS[g] || []).find((x) => x.id === placeDe(o).s)
+      const i = l ? l.noms.indexOf(cle(o)) : -1
+      return i < 0 ? 99 : i
+    }
+    return cat.options
+      .filter((o) => publiable(o) && o.section !== SECTION_SERVICES && !o.finitions.length && placeDe(o).g === g)
+      .sort((a, b) => rang(a) - rang(b) || (a.ordre ?? 0) - (b.ordre ?? 0))
+      .map((o) => ({ o, d: dispo(o), s: placeDe(o).s }))
+      .filter((x) => x.d.etat !== 'masque')
+  }
+  const prise = (x) => etat.options[x.o.slug] && !['bloque', 'masque', 'inclus'].includes(x.d.etat)
+  function compteChoisies(items) {
+    const pris = items.filter(prise)
+    return { n: pris.length, montant: somme(pris.map((x) => R.prixOption(x.o, etat, cat))) }
+  }
+  const resumeOptions = (items) => { const c = compteChoisies(items); return c.n ? `${pluriel(c.n, 'option')} · + ${euros(c.montant)}` : 'Aucune option' }
+
+  const groupeExclusif = (o) => CHOIX_EXCLUSIFS.find((g) => g.noms.includes(cle(o))) || null
+  const optionsDuGroupe = (g) => g.noms.map((n) => parCle.get(n)).filter(Boolean)
+
+  function cocher(slug) {
+    const o = cat.par.options.get(slug); if (!o) return
+    etat.options[slug] = true
+    const choix = R.versionsChoix(o, etat, cat)
+    if (choix.length && !choix.some((x) => x.slug === etat.versions[slug])) {
+      etat.versions[slug] = choix.slice().sort((a, b) => a.prixTtc - b.prixTtc)[0].slug
+    }
+    const cases = R.versionsCases(o, etat, cat)
+    if (cases.length && !(etat.cases[slug] ?? []).length) etat.cases[slug] = cases.map((x) => x.slug)
+    const g = groupeExclusif(o)
+    if (g) for (const x of optionsDuGroupe(g)) if (x.slug !== slug) decocher(x.slug)
+  }
+  function decocher(slug) { delete etat.options[slug]; delete etat.versions[slug]; delete etat.cases[slug] }
+
+  /* ---------------------------------------------------------------- packs --- */
+
+  function slotsPack(p) {
+    const ok = (o) => o && dispo(o).etat === 'ok'
+    return p.noms.map((n) => {
+      if (n.startsWith('#')) {
+        const g = CHOIX_EXCLUSIFS.find((x) => x.id === n.slice(1))
+        const items = g ? optionsDuGroupe(g).filter(ok) : []
+        return items.length ? { items, defaut: items[0] } : null
+      }
+      const o = parCle.get(n)
+      return ok(o) ? { items: [o], defaut: o } : null
+    }).filter(Boolean)
+  }
+  function etatPack(p) {
+    const slots = slotsPack(p)
+    const remplis = slots.filter((x) => x.items.some((o) => etat.options[o.slug])).length
+    return { slots, remplis, total: slots.length, tout: slots.length > 0 && remplis === slots.length }
+  }
+  const packDeSous = (c) => PACKS.find((p) => p.sous === c) || null
+  function basculerPack(id) {
+    const p = PACKS.find((x) => x.id === id); if (!p) return
+    const e = etatPack(p)
+    etat.packs ??= {}
+    if (e.tout) { for (const x of e.slots) for (const o of x.items) decocher(o.slug); delete etat.packs[id] }
+    else {
+      // Un emplacement après l'autre : une exclusion est réévaluée après chaque ajout.
+      for (const n of p.noms) {
+        const x = slotsPack({ noms: [n] })[0]
+        if (x && !x.items.some((o) => etat.options[o.slug])) cocher(x.defaut.slug)
+      }
+      etat.packs[id] = true
+    }
+    rendre()
+    toast(e.tout ? `Pack ${p.titre} retiré.` : `Pack ${p.titre} ajouté.`)
+  }
+
+  /* ---------------------------------------------------- lignes d'options --- */
+
+  function prixLigne(o, d) {
+    if (d.etat === 'inclus') return 'Compris'
+    const a = R.affichagePrix(o, etat, cat)
+    if (a.prefixe === 'inclus') return 'Inclus'
+    return `${a.prefixe === 'à partir de' ? 'dès' : '+'} ${eurosOu(a.montant)}`
+  }
+
+  function segments(o) {
+    const best = etat.finition === 'best'
+    const choix = R.versionsChoix(o, etat, cat), cases = R.versionsCases(o, etat, cat)
+    const un = (x, attr, prix, sel) => {
+      const b = gab('segment')
+      b.dataset[attr] = x.slug
+      texte(b, 'libelle', x.nom); texteOuRien(b, 'ecart', prix)
+      etatChoix(b, { selectionne: sel })
+      return b
+    }
+    return [
+      ...choix.map((x) => un(x, 'version', euros(best && R.num(x.prixBest) ? x.prixBest : x.prixTtc), etat.versions[o.slug] === x.slug)),
+      ...cases.map((x) => un(x, 'case', `+ ${euros(x.prixTtc)}`, (etat.cases[o.slug] ?? []).includes(x.slug))),
+    ]
+  }
+
+  function ligneOption(o, d = dispo(o)) {
+    const c = gab('ligne-option')
+    c.dataset.option = o.slug
+    c.dataset.nom = norm(`${o.nom} ${o.sousLibelle ?? ''}`)
+    const selectionne = !!etat.options[o.slug] && d.etat === 'ok'
+    const bloque = d.etat === 'bloque', inclus = d.etat === 'inclus'
+    texte(c, 'titre', o.nom); texteOuRien(c, 'sous', inclus ? d.motif : o.sousLibelle)
+    texteOuRien(c, 'prix', prixLigne(o, d))
+    const photo = $('[data-champ="photo"]', c); image(photo, o.visuel, ''); montrer(photo, !!o.visuel)
+    const teaser = bloque && (d.raison === 'atelier' || d.raison === 'finition')
+    montrer($('[data-champ="marque"]', c), teaser)
+    if (teaser) {
+      texte(c, 'badge', d.raison === 'atelier' ? 'Avec la pose atelier' : `En finition ${o.finitions.map((f) => cat.par.finitions.get(f)?.nom ?? f).join(' ou ')}`)
+      const lien = $('[data-champ="lien-formule"]', c)
+      if (lien) { lien.dataset.allerGroupe = d.raison === 'atelier' ? 'montage' : 'kit'; lien.textContent = d.raison === 'atelier' ? 'Voir la formule ›' : 'Voir les finitions ›' }
+    }
+    texteOuRien(c, 'alerte', bloque && !teaser ? d.motif : '')
+    etatChoix($('[data-champ="case"]', c), { selectionne, bloque, inclus })
+    c.classList.toggle('selectionne', selectionne); c.classList.toggle('bloque', bloque); c.classList.toggle('inclus', inclus)
+    const suite = $('[data-champ="suite"]', c)
+    const segs = selectionne ? segments(o) : []
+    montrer(suite, segs.length > 0)
+    if (segs.length) { texte(c, 'libelle-suite', o.titreVersions || 'Version'); remplir(liste('segments', c), segs) }
+    $('[data-action="volet"]', c)?.setAttribute('aria-expanded', String(voletSlug === o.slug))
+    return c
+  }
+
+  /** Choix de modèle : une case « ajouter un frigo », puis les modèles côte à côte. */
+  function choixModele(g, membres) {
+    const c = gab('choix-modele')
+    const pris = membres.find((x) => etat.options[x.o.slug]) || null
+    const ref = membres[0], pRef = R.prixOption(ref.o, etat, cat)
+    c.dataset.nom = norm(membres.map((x) => `${x.o.nom} ${x.o.sousLibelle ?? ''}`).join(' ') + ' ' + g.titre)
+    const tete = $('[data-action="basculer-choix"]', c)
+    if (tete) tete.dataset.exclusif = g.id
+    texte(c, 'titre', g.titre); texte(c, 'sous', g.sous || 'Un seul modèle au choix')
+    texte(c, 'prix', pris ? prixLigne(pris.o, pris.d) : `dès ${euros(Math.min(...membres.map((x) => R.prixOption(x.o, etat, cat)).filter(R.num)))}`)
+    etatChoix($('[data-champ="case"]', c), { selectionne: !!pris })
+    c.classList.toggle('selectionne', !!pris)
+    remplir(liste('modeles', c), membres.map((x) => {
+      const m = gab('modele'), o = x.o, p = R.prixOption(o, etat, cat)
+      m.dataset.modele = o.slug
+      texte(m, 'nom', o.nom); texteOuRien(m, 'desc', o.sousLibelle)
+      texteOuRien(m, 'reco', g.reco === cle(o) ? 'Recommandé' : '')
+      texte(m, 'prix', x === ref || !R.num(p) || !R.num(pRef) ? eurosOu(p) : p === pRef ? 'Même prix' : `${p > pRef ? '+' : '−'} ${euros(Math.abs(p - pRef))}`)
+      const photo = $('[data-champ="photo"]', m); image(photo, o.visuel, '')
+      const info = $('[data-action="volet"]', m); if (info) info.dataset.option = o.slug
+      etatChoix(m, { selectionne: !!etat.options[o.slug] })
+      return m
+    }))
+    if (pris) {
+      const suite = $('[data-champ="suite"]', ligneOption(pris.o, pris.d))
+      if (suite && !suite.classList.contains('masque')) { suite.dataset.option = pris.o.slug; c.appendChild(suite) }
+    }
+    return c
+  }
+
+  function rendreLignes(items) {
+    const vus = new Set(), out = []
+    for (const x of items) {
+      const g = groupeExclusif(x.o)
+      const membres = g ? items.filter((y) => groupeExclusif(y.o) === g && y.d.etat === 'ok') : []
+      if (!g || membres.length < 2 || x.d.etat !== 'ok') { out.push(ligneOption(x.o, x.d)); continue }
+      if (vus.has(g.id)) continue
+      vus.add(g.id)
+      out.push(choixModele(g, membres.slice().sort((a, b) => g.noms.indexOf(cle(a.o)) - g.noms.indexOf(cle(b.o)))))
+    }
+    return out
+  }
+
+  /** Corps d'une sous-section : le pack et ses options, les autres options, puis les indisponibles. */
+  function corpsRubrique(cleSous, items) {
+    const p = packDeSous(cleSous)
+    const teaser = (x) => x.d.etat === 'bloque' && (x.d.raison === 'atelier' || x.d.raison === 'finition')
+    const montrees = items.filter((x) => x.d.etat !== 'bloque' || teaser(x))
+    const cachees = items.filter((x) => x.d.etat === 'bloque' && !teaser(x))
+    const e = p ? etatPack(p) : null
+    const avecPack = !!e && e.total >= 2
+    const membres = new Set(avecPack ? e.slots.flatMap((x) => x.items.map((o) => o.slug)) : [])
+    const dans = montrees.filter((x) => membres.has(x.o.slug)), hors = montrees.filter((x) => !membres.has(x.o.slug))
+    const out = []
+    if (avecPack) {
+      const bloc = gab('pack')
+      const tete = $('[data-action="basculer-pack"]', bloc); if (tete) tete.dataset.pack = p.id
+      const pris = e.slots.flatMap((x) => x.items).filter((o) => etat.options[o.slug])
+      const base = pris.length ? pris : e.slots.map((x) => x.defaut)
+      texte(bloc, 'titre', `Pack ${p.titre}`); texteOuRien(bloc, 'accroche', p.accroche)
+      texteOuRien(bloc, 'compte', e.remplis && !e.tout ? `${e.remplis} sur ${e.total}` : '')
+      texte(bloc, 'prix', eurosOu(somme(base.map((o) => R.prixOption(o, etat, cat)))))
+      const cc = $('[data-champ="case"]', bloc)
+      etatChoix(cc, { selectionne: e.tout })
+      if (cc && !e.tout && e.remplis) cc.setAttribute('aria-checked', 'mixed')
+      bloc.classList.toggle('selectionne', e.tout)
+      remplir(liste('lignes', bloc), rendreLignes(dans))
+      out.push(bloc)
+      if (hors.length) { const t = gab('note'); t.textContent = p.hors || 'Aussi dans cette zone'; out.push(t) }
+    }
+    out.push(...rendreLignes(hors))
+    if (cachees.length) {
+      const det = gab('indispo'), n = cachees.length
+      texte(det, 'resume', `${n} option${n > 1 ? 's' : ''} non disponible${n > 1 ? 's' : ''} avec votre configuration`)
+      remplir(liste('lignes', det), cachees.map((x) => { const l = gab('ligne-indispo'); texte(l, 'nom', x.o.nom); texte(l, 'pourquoi', x.d.motif); return l }))
+      out.push(det)
+    }
+    return out
+  }
+
+  function texteCompte(items, cleSous) {
+    const c = compteChoisies(items), p = packDeSous(cleSous)
+    const n = `${c.n} choisie${c.n > 1 ? 's' : ''}`
+    if (p && etatPack(p).tout) return `Pack · ${n} · + ${euros(c.montant)}`
+    const libres = items.filter((x) => x.d.etat !== 'bloque').length
+    if (!c.n && !libres && items.length) return items.every((x) => x.d.raison === 'atelier') ? 'Avec la pose atelier' : 'Non disponible'
+    return c.n ? `${n} · + ${euros(c.montant)}` : pluriel(libres, 'option')
+  }
+
+  function sousSections(g, items) {
+    const rubriques = SOUS_SECTIONS[g].concat([SOUS_AUTRES[g]]).filter((r) => items.some((x) => x.s === r.id))
+    if (!rubriques.some((r) => r.id === etat.ui.sous) && etat.ui.groupe === g && etat.ui.sous !== '') etat.ui.sous = rubriques[0]?.id ?? null
+    return rubriques.map((r) => {
+      const its = items.filter((x) => x.s === r.id)
+      const c = gab('sous-groupe'), ouvert = etat.ui.sous === r.id
+      c.dataset.sous = r.id
+      const tete = $('[data-action="basculer-sous"]', c)
+      if (tete) { tete.dataset.cle = r.id; tete.setAttribute('aria-expanded', String(ouvert)) }
+      texte(c, 'titre', r.titre); texte(c, 'compte', texteCompte(its, r.id))
+      $('.cfg_chevron', c)?.classList.toggle('ouvert', ouvert)
+      montrer($('[data-corps]', c), ouvert)
+      remplir(liste('lignes', c), corpsRubrique(r.id, its))
+      return c
+    })
+  }
+
+  /* --------------------------------------------------------------- étapes --- */
+
+  function rendreEtapes() {
+    const i = etat.etape, e = ETAPES[i]
+    for (const s of $$('[data-etape]', racine)) montrer(s, s.dataset.etape === e || (i === 4 && s.dataset.etape === '3.1'))
+    for (const s of $$('[data-vue]', racine)) montrer(s, s.dataset.vue === e)
+    montrer($('[data-zone="parcours"]', racine), i < 3)
+    montrer($('[data-zone="contact"]', racine), i >= 3)
+    const etape = $(`[data-etape="${e}"]`, racine)
+    const titre = $('[data-titre]', racine), chapo = $('[data-chapo]', racine)
+    if (titre && etape?.dataset.titreEtape) { titre.textContent = etape.dataset.titreEtape; titre.classList.toggle('compact', i === 2) }
+    if (chapo && etape?.dataset.chapoEtape) chapo.textContent = etape.dataset.chapoEtape.replace('{marque}', nomMarque(etat.marque))
+    montrer($('[data-action="recommencer"]', racine), i === 2)
+  }
+
+  function rendre11() {
+    for (const b of $$('[data-situation]', racine)) etatChoix(b, { selectionne: etat.situation === b.dataset.situation })
+    const actifs = vehiculesActifs()
+    remplir(liste('marques'), cat.marques.filter((m) => actifs.some((x) => x.marque === m.slug)).map((m) => {
+      const c = gab('marque'), n = actifs.filter((x) => x.marque === m.slug).length
+      c.dataset.marque = m.slug
+      texte(c, 'nom', m.nom); texte(c, 'nombre', pluriel(n, 'modèle'))
+      const logo = $('[data-champ="logo"]', c)
+      if (m.logo) image(logo, m.logo, m.nom, 'contain'); else if (logo) logo.textContent = m.nom
+      etatChoix(c, { selectionne: etat.marque === m.slug })
+      return c
+    }))
+  }
+
+  function photoMarque(slug) {
+    const rang = (x) => (x.recommande ? 0 : /\+|post|202[4-9]/.test(x.millesime || '') ? 1 : 2)
+    return vehiculesActifs().filter((x) => x.marque === slug && x.photo).sort((a, b) => rang(a) - rang(b))[0]?.photo ?? null
+  }
+  const kitsDe = (x) => (x.kits.length
+    ? `${x.kits.length > 1 ? 'Kits compatibles' : 'Kit compatible'} : ${x.kits.map((k) => cat.par.kits.get(k)?.nom ?? k).join(', ')}` : '')
+  const libLongueur = (x, l) => (x.longueurs.length === 1 && l.gabarit === 'sans-objet' ? 'Choisir' : l.etiquette)
+
+  function rendre12() {
+    const modeles = vehiculesActifs().filter((x) => x.marque === etat.marque)
+    const actif = modeles.find((x) => x.slug === etat.vehicule) || null
+    remplir(liste('vehicules'), modeles.map((x) => {
+      const c = gab('vehicule'), aCreer = x.statut === 'a-creer', estActif = actif === x
+      c.dataset.apercu = x.slug
+      texte(c, 'nom', x.modele); texteOuRien(c, 'annees', /non trac/i.test(x.millesime || '') ? '' : anneesLisibles(x.millesime))
+      image($('[data-champ="photo"]', c), x.photo, '')
+      c.classList.toggle('selectionne', !!estActif); c.classList.toggle('bloque', aCreer)
+      const zone = liste('longueurs', c)
+      if (aCreer) { if (zone) zone.textContent = 'Bientôt disponible' }
+      else remplir(zone, x.longueurs.map((l) => {
+        const b = gab('longueur')
+        b.dataset.vehicule = x.slug; b.dataset.longueur = l.slug
+        b.textContent = libLongueur(x, l)
+        etatChoix(b, { selectionne: !!estActif && etat.longueur === l.slug })
+        return b
+      }))
+      return c
+    }))
+    const l = R.longueur(etat, cat)
+    image($('[data-apercu="image"]', racine), actif?.photo ?? photoMarque(etat.marque), actif ? nomVehicule(actif) : nomMarque(etat.marque))
+    const ap = (k, t) => { const el = $(`[data-apercu="${k}"]`, racine); if (el) el.textContent = t ?? '' }
+    ap('label', actif ? [nomVehicule(actif), /non trac/i.test(actif.millesime || '') ? '' : anneesLisibles(actif.millesime)].filter(Boolean).join(' · ') : nomMarque(etat.marque))
+    ap('titre', !actif ? 'Choisissez votre modèle et sa longueur' : l ? (actif.longueurs.length === 1 ? 'Version unique' : `Longueur ${l.etiquette}`) : 'Choisissez la longueur')
+    ap('kits', actif ? kitsDe(actif) : '')
+  }
+
+  function rendre21(d) {
+    const x = v()
+    if (!x) return
+    const k = R.kit(etat, cat), f = R.finition(etat, cat), ok = pret()
+    const grille = R.grilleKit(etat, cat)
+
+    /* 1 · Kit et finition */
+    const gKit = $('[data-groupe="kit"]', racine)
+    montrer(liste('exemples', gKit)?.parentElement, false)            // exemples : en attente des compositions validées
+    montrer($('[data-action="comparer-kits"]', gKit), false)          // comparatif : en attente des fiches de kits
+    for (const t of $$('[data-titre-kits]', gKit)) t.textContent = t.dataset.titreKits.replace('{vehicule}', nomVehicule(x))
+    remplir(liste('kits', gKit), x.kits.map((s) => cat.par.kits.get(s)).filter((kk) => kk && kk.statut !== 'retire').map((kk) => {
+      const c = gab('kit'), mini = R.prixKitMini(etat, cat, kk.slug)
+      c.dataset.kit = kk.slug
+      texte(c, 'nom', R.nomKit(kk, etat, cat)); texteOuRien(c, 'sous', cat.par.groupes.get(x.groupe)?.sousLibelleKits || kk.sousLibelle)
+      texte(c, 'prix', grille && R.num(mini) ? `dès ${euros(mini)}` : TEXTES.prixACompleter)
+      const photo = $('[data-champ="photo"]', c); image(photo, kk.visuel, ''); montrer(photo, !!kk.visuel)
+      etatChoix(c, { selectionne: etat.kit === kk.slug })
+      return c
+    }))
+    remplir(liste('finitions', gKit), cat.finitions.filter((ff) => ff.statut !== 'retire').map((ff) => {
+      const c = gab('finition'), pk = k ? R.prixKit(etat, cat, k.slug, ff.slug) : null
+      c.dataset.finition = ff.slug
+      texte(c, 'nom', ff.nom); texteOuRien(c, 'sous', ff.sousLibelle)
+      texte(c, 'prix', pk ? (pk.aCompleter ? TEXTES.prixACompleter : pk.dispo ? `${euros(pk.prix)} TTC` : 'non proposée avec ce kit') : (grille ? 'selon le kit' : TEXTES.prixACompleter))
+      const photo = $('[data-champ="photo"]', c)
+      if (ff.texture) image(photo, ff.texture, ''); else if (photo) photo.style.backgroundColor = ff.teinte ?? TEINTES_FINITION[ff.slug] ?? ''
+      etatChoix(c, { selectionne: etat.finition === ff.slug, bloque: !!pk && !pk.dispo })
+      return c
+    }))
+
+    /* 2 · Couleurs et tissus */
+    const liees = ok ? cat.options.filter((o) => publiable(o) && o.finitions.length && o.montage !== 'inclus')
+      .map((o) => ({ o, d: dispo(o) })).filter((y) => y.d.etat !== 'masque') : []
+    const best = etat.finition === 'best'
+    const nuanciers = []
+    if (ok) {
+      nuanciers.push(...liees.map((y) => ligneOption(y.o, y.d)))
+      if (best) nuanciers.push(nuancier('stratifie', etat.options[SLUG_BICOLORE] ? 'Stratifié principal' : 'Mobilier · stratifié', GAMMES_STRATIFIE))
+      else { const n = gab('note'); n.textContent = `En ${f.nom}, les coloris de stratifié ne sont pas proposés : ils existent en finition Best.`; nuanciers.push(n) }
+      if (best && etat.options[SLUG_BICOLORE]) nuanciers.push(nuancier('stratifie2', 'Deuxième stratifié', GAMMES_STRATIFIE))
+      nuanciers.push(nuancier('literie', 'Housses de literie', HOUSSES))
+    }
+    remplir(liste('nuanciers'), nuanciers)
+
+    /* 3, 4, 5 · Accessoires, préparation, autonomie */
+    const items = {}
+    for (const g of ['accessoires', 'preparation', 'autonomie']) {
+      items[g] = ok ? lignesGroupe(g) : []
+      const sec = $(`[data-groupe="${g}"]`, racine)
+      remplir(liste('sous-groupes', sec), sousSections(g, items[g]))
+    }
+    montrer($('[data-bloc="suggestions"]', racine), false)   // suggestions : en attente des associations validées
+    montrer($('[data-zone="assistant"]', racine), false)     // assistant d'autonomie : idem
+
+    /* 6 · Montage */
+    remplir(liste('formules'), ok ? blocMontage() : [])
+
+    /* 7 · Récapitulatif */
+    items.recap = ok ? lignesGroupe('recap') : []
+    for (const l of $$('[data-liste="devis"]', racine)) remplir(l, tableDevis(d))
+    montrer($('[data-bloc="sauvegarde"]', racine), false)    // partage et envoi par e-mail : à brancher avec Thomas
+    montrer($('[data-bloc="completer"]', racine), items.recap.length > 0)
+    remplir(liste('completer'), items.recap.map(({ o, d: dd }) => {
+      const c = gab('carte-plus'), sel = !!etat.options[o.slug] && dd.etat === 'ok'
+      c.dataset.nom = norm(`${o.nom} ${o.sousLibelle ?? ''}`)
+      const act = $('[data-champ="act"]', c)
+      if (act) { act.dataset.option = o.slug; etatChoix(act, { selectionne: sel, bloque: dd.etat === 'bloque' }) }
+      texte(c, 'nom', o.nom); texte(c, 'prix', prixLigne(o, dd)); texte(c, 'plus', sel ? '✓' : '+')
+      $('[data-champ="plus"]', c)?.classList.toggle('selectionne', sel)
+      image($('[data-champ="photo"]', c), o.visuel, '')
+      const info = $('[data-action="volet"]', c); if (info) info.dataset.option = o.slug
+      c.classList.toggle('selectionne', sel)
+      return c
+    }))
+
+    /* Onglets et rubriques */
+    const nuances = [etat.attributs.stratifie, etat.attributs.literie].filter(Boolean)
+      .map((s) => [...GAMMES_STRATIFIE, ...HOUSSES].find((g) => g.slug === s)?.nom).filter(Boolean).join(' · ')
+    const infos = {
+      kit: { actif: true, resume: ok ? `${R.nomKit(k, etat, cat)} · ${f.nom}` : 'À choisir' },
+      couleurs: { actif: ok, n: liees.filter(prise).length, resume: ok ? nuances || 'Facultatif' : '' },
+      accessoires: { actif: ok, n: compteChoisies(items.accessoires).n, resume: ok ? resumeOptions(items.accessoires) : '' },
+      preparation: { actif: ok, n: compteChoisies(items.preparation).n, resume: ok ? resumeOptions(items.preparation) : '' },
+      autonomie: { actif: ok, n: compteChoisies(items.autonomie).n, resume: ok ? resumeOptions(items.autonomie) : '' },
+      montage: { actif: ok, resume: ok ? LIB_MONTAGE[etat.montage] ?? 'À choisir' : '' },
+      recap: { actif: ok, resume: ok ? eurosOu(d.total) : '' },
+    }
+    if (!ok) etat.ui.groupe = 'kit'
+    for (const g of GROUPES) {
+      const info = infos[g.id], ouvert = etat.ui.groupe === g.id
+      const sec = $(`[data-groupe="${g.id}"]`, racine), tete = $('[data-ouvrir-groupe]', sec)
+      if (tete) { tete.setAttribute('aria-expanded', String(ouvert)); tete.classList.toggle('bloque', !info.actif); tete.setAttribute('aria-disabled', String(!info.actif)) }
+      const r = $('[data-resume]', sec); if (r) r.textContent = info.resume
+      $('.cfg_chevron', tete)?.classList.toggle('ouvert', ouvert)
+      montrer($(':scope > [data-corps]', sec), ouvert && info.actif)
+      const onglet = $(`[data-onglet="${g.id}"]`, racine)
+      if (onglet) {
+        etatChoix(onglet, { selectionne: ouvert, bloque: !info.actif })
+        if (ouvert) onglet.setAttribute('aria-current', 'true'); else onglet.removeAttribute('aria-current')
+        const n = $('[data-compte]', onglet); if (n) { n.textContent = info.n || ''; montrer(n, !!info.n) }
+      }
+    }
+    const champ = $('[data-recherche]', racine)
+    if (champ && champ.value !== recherche) champ.value = recherche
+    appliquerRecherche()
+  }
+
+  /** Nuancier réduit aux gammes : les décors (références, photos) attendent la collection Nuanciers. */
+  function nuancier(cleN, titre, gammes) {
+    const proposees = R.gammesProposees(gammes)
+    if (!proposees.length) return null
+    const c = gab('nuancier')
+    const valeur = etat.attributs[cleN] || proposees.find((g) => !g.prix)?.slug || ''
+    const choisie = proposees.find((g) => g.slug === valeur)
+    texte(c, 'titre', titre)
+    texte(c, 'choisi', choisie ? choisie.nom + (choisie.prix ? ` · + ${euros(choisie.prix)}` : '') : 'À choisir')
+    remplir(liste('gammes', c), proposees.map((g) => {
+      const b = gab('pastille')
+      b.dataset.nuance = cleN; b.dataset.valeur = g.slug
+      texte(b, 'nom', g.nom); texte(b, 'sous', g.prix ? `+ ${euros(g.prix)}` : 'inclus')
+      const ech = $('[data-champ="echantillon"]', b); if (ech) ech.style.backgroundColor = g.teinte ?? ''
+      etatChoix(b, { selectionne: valeur === g.slug })
+      return b
+    }))
+    montrer(liste('familles', c), false); montrer(liste('decors', c), false); montrer($('[data-champ="note"]', c), false)
+    return c
+  }
+
+  const optionsAtelier = () => cat.options.filter((o) => etat.options[o.slug] && o.montage === 'atelier' && o.section !== SECTION_SERVICES)
+
+  function blocMontage() {
+    const cleEnMain = R.estimation('atelier', etat, cat)
+    const lm = cleEnMain.lignes.find((l) => l?.type === 'montage')
+    const perdues = etat.montage === 'atelier' ? optionsAtelier().length : 0
+    const alerte = perdues ? `Retire ${perdues} option${perdues > 1 ? 's' : ''} réservée${perdues > 1 ? 's' : ''} à l'atelier` : ''
+    const out = FORMULES.map((fo) => {
+      const c = gab('formule')
+      c.dataset.montage = fo.id
+      texte(c, 'nom', fo.nom); texte(c, 'sous', fo.sous)
+      texteOuRien(c, 'montant', fo.id === 'atelier' ? `Montage à l'atelier · ${eurosOu(lm?.montantPose)}` : '')
+      texteOuRien(c, 'prep', fo.id === 'atelier'
+        ? `+ préparation du fourgon ${eurosOu(lm?.montantPostes)} : ${lm?.postes.map((p) => p.nom).join(', ') || 'postes ajoutés par l\'atelier'}. Comprise dans la pose.`
+        : fo.prep)
+      texteOuRien(c, 'alerte', fo.id !== 'atelier' ? alerte : '')
+      etatChoix(c, { selectionne: etat.montage === fo.id })
+      return c
+    })
+    const w = R.optVasp(cat)
+    if (etat.montage === 'atelier' && w) {
+      const c = ligneOption(w, { etat: 'ok' })
+      delete c.dataset.option; delete c.dataset.nom; c.dataset.vasp = ''
+      etatChoix($('[data-champ="case"]', c), { selectionne: etat.vasp }); c.classList.toggle('selectionne', etat.vasp)
+      texte(c, 'prix', `+ ${eurosOu(w.prixTtc)}`)
+      montrer($('[data-champ="suite"]', c), false)
+      const info = $('[data-action="volet"]', c); if (info) info.dataset.option = w.slug
+      out.push(c)
+    }
+    return out
+  }
+
+  /* ---------------------------------------------------------------- devis --- */
+
+  /** Lignes affichées du devis, rangées par onglet. */
+  function lignesAffichees(d) {
+    const out = []
+    for (const l of d.lignes) {
+      if (!l) continue
+      if (l.type === 'kit') out.push({ g: 'kit', libelle: `${l.nomKit} · ${l.nomFinition}${l.longueur && !/sans objet/i.test(l.longueur) ? ' · ' + l.longueur : ''}`, montant: eurosOu(l.montant) })
+      else if (l.type === 'montage') {
+        out.push({ g: 'montage', libelle: "Montage à l'atelier", detail: 'Prix selon le montant du devis.', montant: eurosOu(l.montantPose) })
+        out.push({ g: 'montage', libelle: 'Préparation du fourgon', detail: l.postes.map((p) => p.nom).join(', '), montant: eurosOu(l.montantPostes) })
+      } else if (l.type === 'vasp') out.push({ g: 'montage', libelle: l.nom, montant: eurosOu(l.montant) })
+      else if (l.type === 'option') {
+        const o = cat.par.options.get(l.option)
+        out.push({ g: o ? placeDe(o).g : 'accessoires', libelle: l.nom + (l.versions?.length ? ` · ${l.versions.join(', ')}` : ''), montant: eurosOu(l.montant) })
+      } else out.push({ g: 'couleurs', libelle: `${l.type === 'literie' ? 'Housses de literie' : 'Stratifié'} ${l.nom}`, montant: eurosOu(l.montant) })
+    }
+    if (!etat.demande && pret()) {
+      if (etat.montage === 'soi-meme') out.push({ g: 'montage', libelle: 'Préparation du fourgon', detail: 'Isolation, habillage, plafond, aérations, électricité : à faire de votre côté, avant de poser le kit.', montant: 'à votre charge' })
+      if (etat.montage === 'conseil') out.push({ g: 'montage', libelle: 'Formule de montage', detail: 'Un conseiller vous aide à choisir.', montant: 'à définir' })
+    }
+    const ordre = GROUPES.map((g) => g.id)
+    return out.map((l, i) => ({ ...l, i })).sort((a, b) => ordre.indexOf(a.g) - ordre.indexOf(b.g) || a.i - b.i)
+  }
+  const ligneRecap = (libelle, montant, detail) => {
+    const c = gab('recap-ligne')
+    texte(c, 'libelle', libelle); texteOuRien(c, 'detail', detail); texte(c, 'montant', montant)
+    return c
+  }
+  function tableDevis(d, { sections = true } = {}) {
+    const out = []
+    let courant = null
+    for (const l of lignesAffichees(d)) {
+      if (sections && l.g !== courant) {
+        const G = GROUPES.find((x) => x.id === l.g), s = gab('recap-section')
+        texte(s, 'titre', l.g === 'recap' ? 'Autres accessoires' : G?.titre ?? '')
+        const b = $('[data-champ="modifier"]', s); if (b) b.dataset.allerGroupe = l.g
+        out.push(s)
+      }
+      courant = l.g
+      out.push(ligneRecap(l.libelle, l.montant, l.detail))
+    }
+    const t = gab('recap-total')
+    texte(t, 'libelle', 'Total indicatif TTC'); texte(t, 'montant', eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : ''))
+    out.push(t)
+    return out
+  }
+
+  function decomposition(d) {
+    const tot = (types) => somme(d.lignes.filter((l) => l && types.includes(l.type)).map((l) => l.montant))
+    const parts = []
+    const lk = d.lignes.find((l) => l?.type === 'kit')
+    if (lk) parts.push(R.num(lk.montant) ? `Kit ${euros(lk.montant)}` : `Kit : ${TEXTES.prixACompleter}`)
+    const opt = tot(['option', 'stratifie', 'stratifie2', 'literie', 'vasp'])
+    if (opt) parts.push(`Options ${euros(opt)}`)
+    const lm = d.lignes.find((l) => l?.type === 'montage')
+    if (lm) parts.push(`Montage ${eurosOu(lm.montantPose)}`, `Préparation ${eurosOu(lm.montantPostes)}`)
+    if (etat.montage === 'soi-meme') parts.push('Préparation à votre charge')
+    if (etat.montage === 'conseil') parts.push('Montage à définir')
+    return parts.join(' · ')
+  }
+
+  function groupeSuivant() {
+    if (etat.etape !== 2 || !pret() || etat.ui.groupe === 'recap') return null
+    const i = GROUPES.findIndex((g) => g.id === etat.ui.groupe)
+    return GROUPES[i < 0 ? GROUPES.length - 1 : i + 1] || null
+  }
+  function etapeComplete() {
+    switch (etat.etape) {
+      case 0: return !!etat.marque
+      case 1: return !!v() && !!R.longueur(etat, cat)
+      case 2: return pret() && !!etat.montage
+      default: return true
+    }
+  }
+
+  function rendreBarre(d) {
+    const i = etat.etape, x = v(), l = R.longueur(etat, cat), k = R.kit(etat, cat), f = R.finition(etat, cat)
+    const b = (n) => $(`[data-barre="${n}"]`, racine)
+    const bouts = [k ? R.nomKit(k, etat, cat) : null, f?.nom, x ? nomVehicule(x) : null,
+      l && l.gabarit !== 'sans-objet' ? l.etiquette : null, k && f ? LIB_MONTAGE_COURT[etat.montage] : null].filter(Boolean)
+    if (b('config')) b('config').textContent = bouts.length ? bouts.join(' · ') : 'Configuration en cours'
+    const chiffre = !etat.demande && (i === 2 || i === 3) && d.lignes.length > 0
+    if (b('total')) b('total').textContent = chiffre ? eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : '') : '—'
+    if (b('decompo')) b('decompo').textContent = (chiffre && decomposition(d) ? decomposition(d) + ' · ' : '') + TEXTES.mention
+    montrer($('[data-action="detail"]', racine), chiffre)
+    const prec = $('[data-action="precedent"]', racine), suiv = $('[data-action="suivant"]', racine)
+    if (prec) { etatChoix(prec, { bloque: i <= 0 }); montrer(prec, i < 4) }
+    if (suiv) {
+      montrer(suiv, i < 4)
+      const gs = groupeSuivant()
+      etatChoix(suiv, { bloque: !gs && !etapeComplete() })
+      const lib = $('span', suiv) ?? suiv
+      lib.textContent = gs ? `Suivante : ${gs.court}` : i === 2 ? 'Suivante : Coordonnées' : i === 3 ? 'Envoyer ma demande' : 'Suivante'
+      suiv.title = i === 2 && !etapeComplete() ? 'Choisissez le kit, la finition puis la formule de montage' : ''
+    }
+    const pop = $('[data-modale="devis"]', racine)
+    if (!chiffre && pop?.open) fermerModale(pop)
+  }
+
+  function rendre31(d) {
+    const type = etat.demande ?? 'devis'
+    const [titre, chapo] = TEXTES.contact[type]
+    texte(racine, 'titre-contact', titre); texte(racine, 'chapo-contact', chapo)
+    for (const el of $$('[data-zone="contact"] [data-champ="compteur"]', racine)) montrer(el, false)
+    const x = v(), l = R.longueur(etat, cat)
+    const nomComplet = x ? `${nomVehicule(x)}${l && l.gabarit !== 'sans-objet' ? ' · ' + l.etiquette : ''}` : ''
+    const lignes = [['Type de demande', TEXTES.demandes[type]], ['Situation', TEXTES.situations[etat.situation] ?? 'non renseignée']]
+    if (type === 'sur-mesure') lignes.push(['Véhicule', [nomMarque(etat.marque), 'modèle hors liste'].filter(Boolean).join(' · ')])
+    if (type === 'devis' && x) lignes.push(['Véhicule', nomComplet])
+    const contact = $('[data-zone="contact"]', racine)
+    remplir(liste('resume-demande', contact), lignes.map(([a, b]) => ligneRecap(a, b)))
+    const recap = liste('recap', contact)
+    remplir(recap, type === 'devis' ? tableDevis(d, { sections: false }).slice(0, -1) : [])
+    for (const t of $$('[data-champ="total"]', contact)) { t.textContent = eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : ''); montrer(t.parentElement, type === 'devis') }
+    if (!form) return
+    if (etat.etape >= 3 && !etat.reference) etat.reference = reference()
+    const champ = (nom, val) => { const el = $(`[data-champ-form="${nom}"]`, form); if (el) el.value = val ?? '' }
+    champ('type', TEXTES.demandes[type]); champ('reference', etat.reference); champ('vehicule', nomComplet || nomMarque(etat.marque))
+    champ('total', type === 'devis' ? eurosOu(d.total) : ''); champ('recap', type === 'devis' ? recapTexte(d) : '')
+    champ('config', JSON.stringify({ ...etat, coordonnees: undefined, ui: undefined }))
+    texte(racine, 'reference', etat.reference ?? '')
+    for (const el of $$('[data-coord]', form)) {
+      const val = etat.coordonnees?.[el.dataset.coord]
+      if (val == null) continue
+      if (el.type === 'checkbox') el.checked = !!val
+      else if (el.type === 'radio') el.checked = el.value === val
+      else if (el !== doc.activeElement) el.value = val
+    }
+  }
+  const reference = () => `KP-${new Date().getFullYear()}-${Math.floor((Date.now() / 1000) % 9000) + 1000}`
+
+  /* ------------------------------------------------- volet, toast, modales --- */
+
+  function rendreVolet() {
+    const volet = $('[data-zone="volet"]', racine), fond = $('[data-zone="volet-fond"]', racine)
+    const o = voletSlug ? cat.par.options.get(voletSlug) : null
+    volet?.classList.toggle('ouvert', !!o); fond?.classList.toggle('ouvert', !!o)
+    if (!volet || !o) return
+    const vasp = o === R.optVasp(cat)
+    const d = vasp ? { etat: 'ok' } : dispo(o), sel = vasp ? etat.vasp : !!etat.options[o.slug]
+    const c = (n) => $(`[data-volet="${n}"]`, volet)
+    const mettre = (n, t) => { const el = c(n); if (el) { el.textContent = t ?? ''; montrer(el, !!t) } }
+    mettre('rubrique', GROUPES.find((g) => g.id === placeDe(o).g)?.titre)
+    mettre('titre', o.nom); mettre('prix', vasp ? `+ ${eurosOu(o.prixTtc)}` : prixLigne(o, d))
+    mettre('description', o.sousLibelle); mettre('aide', o.noteClient)
+    mettre('motif', d.etat === 'bloque' || d.etat === 'inclus' ? d.motif : '')
+    montrer(c('versions'), false); montrer(c('alerte'), false)
+    image(c('photo'), o.visuel, o.nom); montrer(c('photo'), !!o.visuel)
+    montrer($('[data-action="volet-3d"]', volet), false)
+    const b = $('[data-action="volet-basculer"]', volet)
+    if (b) {
+      b.textContent = sel ? b.dataset.libRetirer : groupeExclusif(o) ? b.dataset.libChoisir : b.dataset.libAjouter
+      montrer(b, d.etat === 'ok')
+    }
+  }
+
+  function toast(message) {
+    const t = $('[data-zone="toast"]', racine); if (!t) return
+    const tx = $('[data-toast="texte"]', t); if (tx) tx.textContent = message
+    montrer($('[data-toast="action"]', t), false)
+    t.classList.add('ouvert')
+    clearTimeout(minuterieToast)
+    minuterieToast = setTimeout(() => t.classList.remove('ouvert'), 3200)
+  }
+
+  const modale = (nom) => $(`[data-modale="${nom}"]`, racine)
+  function ouvrirModale(nom) { const m = modale(nom); if (!m || m.open) return; if (m.showModal) m.showModal(); else m.setAttribute('open', '') }
+  function fermerModale(m) { if (!m) return; if (m.close) m.close(); else m.removeAttribute('open') }
+
+  /* ------------------------------------------------------------- recherche --- */
+
+  function appliquerRecherche() {
+    const info = $('[data-recherche-info]', racine)
+    const mots = norm(recherche).split(' ').filter(Boolean).map((m) => (SYNONYMES[m] ?? m).split(' '))
+    montrer($('[data-action="effacer-recherche"]', racine), !!recherche)
+    const zone = $('[data-etape="2.1"]', racine)
+    const cibles = $$('[data-nom]', zone)
+    if (!mots.length) {
+      for (const el of cibles) el.classList.remove('masque')
+      if (info) info.textContent = ''
+      return
+    }
+    let n = 0
+    for (const el of cibles) {
+      const ok = mots.every((alternatives) => alternatives.some((m) => el.dataset.nom.includes(m)))
+      el.classList.toggle('masque', !ok); if (ok) n++
+    }
+    for (const s of $$('[data-sous]', zone)) {
+      const trouve = $$('[data-nom]:not(.masque)', s).length > 0
+      montrer(s, trouve); montrer($('[data-corps]', s), trouve)
+    }
+    for (const g of $$('[data-groupe]', zone)) {
+      if (!$$('[data-nom]', g).length) continue
+      montrer($(':scope > [data-corps]', g), $$('[data-nom]:not(.masque)', g).length > 0)
+    }
+    if (info) info.textContent = n ? `${n} résultat${n > 1 ? 's' : ''}` : 'Aucune option ne correspond. Essayez un autre mot.'
+  }
+
+  /* ---------------------------------------------------------------- rendu --- */
+
+  function rendre() {
+    etat.ui ??= {}; etat.ui.groupe ??= 'kit'; etat.packs ??= {}; etat.coordonnees ??= {}
+    if (etat.etape === 1 && !etat.marque && !etat.demande) etat.etape = 0
+    if (etat.etape === 2 && !(v() && R.longueur(etat, cat))) etat.etape = etat.marque ? 1 : 0
+    if (etat.etape === 3 && !etat.demande && !(pret() && etat.montage)) etat.etape = v() && R.longueur(etat, cat) ? 2 : etat.marque ? 1 : 0
+    if (pret() && !etat.montage) etat.montage = 'soi-meme'          // « En kit » d'office (réunion du 05/11)
+    etat = R.nettoyer(etat, cat)
+    const d = R.devis(etat, cat)
+    etat.resume = d.lignes.length ? { recap: recapTexte(d), total: d.total, vehicule: v() ? nomVehicule(v()) : null } : null
+    sauver(etat)
+    const focus = cleFocus(doc.activeElement)
+    rendreEtapes(); rendre11(); rendre12(); rendre21(d); rendre31(d); rendreBarre(d); rendreVolet()
+    if (focus) $(focus, racine)?.focus?.({ preventScroll: true })
+    if (etapeAffichee !== null && etapeAffichee !== etat.etape) { doc.defaultView?.scrollTo?.({ top: 0 }); const p = $('[data-zone="panneau"]', racine); if (p) p.scrollTop = 0 }
+    etapeAffichee = etat.etape
+    racine.dispatchEvent(new doc.defaultView.CustomEvent('kapam:configuration', { detail: { etat: structuredClone(etat), devis: d } }))
+  }
+
+  const CLES_FOCUS = ['marque', 'kit', 'finition', 'version', 'case', 'situation', 'montage', 'modele', 'pack', 'exclusif', 'onglet', 'ouvrirGroupe', 'cle']
+  const tiret = (k) => k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())
+  function cleFocus(el) {
+    if (!el || !racine.contains(el) || !el.dataset) return null
+    if (el.dataset.recherche !== undefined) return null
+    if (el.dataset.longueur) return `[data-vehicule="${el.dataset.vehicule}"][data-longueur="${el.dataset.longueur}"]`
+    if (el.dataset.nuance) return `[data-nuance="${el.dataset.nuance}"][data-valeur="${el.dataset.valeur}"]`
+    const o = el.closest('[data-option]')?.dataset.option
+    for (const k of CLES_FOCUS) if (el.dataset[k] !== undefined) return `${o && (k === 'version' || k === 'case') ? `[data-option="${o}"] ` : ''}[data-${tiret(k)}="${el.dataset[k]}"]`
+    if (el.dataset.champ === 'case' && o) return `[data-option="${o}"] [data-champ="case"]`
+    if (el.dataset.option) return `[data-option="${el.dataset.option}"]`
+    if (el.dataset.action) return `[data-action="${el.dataset.action}"]`
+    return null
+  }
+
+  /* ----------------------------------------------------------- évènements --- */
+
+  function allerA(i) { etat.etape = Math.max(0, Math.min(ETAPES.length - 1, i)); rendre() }
+  function ouvrirGroupe(id, sous) {
+    if (etat.etape !== 2) etat.etape = 2
+    if (id !== 'kit' && !pret()) return
+    recherche = ''
+    etat.ui.groupe = id; etat.ui.sous = sous ?? null
+    rendre()
+    $(`[data-groupe="${id}"]`, racine)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+  }
+
+  function basculerOption(slug) {
+    const o = cat.par.options.get(slug); if (!o) return
+    const d = dispo(o)
+    if (d.etat === 'inclus' || d.etat === 'masque') return
+    if (d.etat === 'bloque') { if (d.raison === 'atelier') ouvrirGroupe('montage'); else if (d.raison === 'finition') ouvrirGroupe('kit'); else if (d.motif) toast(d.motif); return }
+    if (etat.options[slug]) decocher(slug); else cocher(slug)
+    rendre()
+  }
+
+  function choisirMontage(mode) {
+    if (etat.montage === 'atelier' && mode !== 'atelier' && optionsAtelier().length) {
+      const m = modale('montage')
+      if (m) {
+        m.dataset.vers = mode
+        remplir(liste('alerte-montage', m), optionsAtelier().map((o) => ligneRecap(o.nom, eurosOu(R.prixOption(o, etat, cat)))))
+        ouvrirModale('montage'); return
+      }
+    }
+    etat.montage = mode; rendre()
+  }
+
+  function recommencer() {
+    effacer()
+    etat = { ...R.etatVide(), ui: { groupe: 'kit' }, packs: {}, v: 11 }
+    recherche = ''; voletSlug = null
+    rendre()
+  }
+
+  const ACTIONS = {
+    precedent() {
+      if (etat.etape <= 0) return
+      if (etat.etape === 3 && etat.demande) { const r = etat.etapeDemande ?? 0; etat.demande = null; allerA(r); return }
+      allerA(etat.etape - 1)
+    },
+    suivant() {
+      const gs = groupeSuivant()
+      if (gs) { ouvrirGroupe(gs.id); return }
+      if (!etapeComplete()) return
+      if (etat.etape === 3) { if (form?.requestSubmit) form.requestSubmit(); else form?.submit?.(); return }
+      allerA(etat.etape + 1)
+    },
+    detail() { ouvrirModale('devis') },
+    recommencer() { if (modale('zero')) ouvrirModale('zero'); else recommencer() },
+    'hors-liste'() { etat.horsListe = true; etat.demande = 'sur-mesure'; etat.etapeDemande = etat.etape; allerA(3) },
+    'longueur-inconnue'() { etat.demande = 'conseil'; etat.etapeDemande = etat.etape; allerA(3) },
+    recherche() { $('[data-recherche]', racine)?.focus() },
+    'effacer-recherche'() { recherche = ''; const c = $('[data-recherche]', racine); if (c) c.value = ''; rendre() },
+    'basculer-sous'(t) { etat.ui.sous = etat.ui.sous === t.dataset.cle ? '' : t.dataset.cle; rendre() },
+    'basculer-pack'(t) { basculerPack(t.dataset.pack) },
+    'basculer-choix'(t) {
+      const g = CHOIX_EXCLUSIFS.find((x) => x.id === t.dataset.exclusif); if (!g) return
+      const membres = optionsDuGroupe(g).filter((o) => dispo(o).etat === 'ok')
+      const pris = membres.find((o) => etat.options[o.slug])
+      if (pris) decocher(pris.slug); else if (membres[0]) cocher(membres[0].slug)
+      rendre()
+    },
+    volet(t) { const s = t.dataset.option ?? t.closest('[data-option]')?.dataset.option; voletSlug = voletSlug === s ? null : s; rendre() },
+    'fermer-volet'() { voletSlug = null; rendre() },
+    'volet-basculer'() {
+      const o = cat.par.options.get(voletSlug); if (!o) return
+      if (o === R.optVasp(cat)) { etat.vasp = !etat.vasp; rendre() } else basculerOption(o.slug)
+    },
+    'fermer-modale'(t) { fermerModale(t.closest('dialog')) },
+    'fermer-bulle'(t) { t.closest('[data-zone="bulle"]')?.classList.remove('ouvert') },
+  }
+
+  const SELECTEUR = ['action', 'situation', 'marque', 'longueur', 'kit', 'finition', 'montage', 'version', 'case', 'nuance', 'modele', 'vasp',
+    'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'option'].map((k) => `[data-${k}]`).join(',')
+
+  function surClic(ev) {
+    if (ev.target === $('[data-zone="volet-fond"]', racine)) { voletSlug = null; rendre(); return }
+    if (ev.target.tagName === 'DIALOG') { fermerModale(ev.target); return }      // clic sur le fond de la modale
+    const t = ev.target.closest(SELECTEUR)
+    if (!t || !racine.contains(t)) return
+    if (t.tagName === 'A' && !t.hasAttribute('href')) ev.preventDefault()
+    const ds = t.dataset
+    if (ds.action) {
+      if (t.classList.contains('bloque')) return
+      if (ACTIONS[ds.action]) { ev.preventDefault(); ACTIONS[ds.action](t) }
+      return
+    }
+    if (ds.allerGroupe !== undefined) { fermerModale(t.closest('dialog')); ouvrirGroupe(ds.allerGroupe); return }
+    if (t.classList.contains('bloque') && ds.option === undefined) return
+    if (ds.situation !== undefined) { etat.situation = ds.situation; etat.demande = null; rendre(); return }
+    if (ds.marque !== undefined) {
+      if (etat.marque !== ds.marque) Object.assign(etat, { marque: ds.marque, vehicule: null, longueur: null, kit: null, finition: null, montage: null, options: {}, versions: {}, cases: {}, packs: {} })
+      etat.horsListe = false; etat.demande = null; allerA(1); return
+    }
+    if (ds.longueur !== undefined) {
+      const x = cat.par.vehicules.get(ds.vehicule); if (!x || x.statut === 'a-creer') return
+      if (etat.vehicule !== x.slug) Object.assign(etat, { vehicule: x.slug, kit: null, finition: null, montage: null, options: {}, versions: {}, cases: {}, packs: {}, ui: { groupe: 'kit' } })
+      etat.longueur = ds.longueur; etat.demande = null; rendre(); return
+    }
+    if (ds.kit !== undefined) {
+      if (etat.kit !== ds.kit) { etat.kit = ds.kit; etat.options = {}; etat.versions = {}; etat.cases = {}; etat.packs = {} }
+      rendre(); return
+    }
+    if (ds.finition !== undefined) { etat.finition = ds.finition; rendre(); return }
+    if (ds.montageAlerte !== undefined) {
+      const m = t.closest('dialog'); fermerModale(m)
+      if (ds.montageAlerte === 'retirer') { for (const o of optionsAtelier()) decocher(o.slug); etat.montage = m?.dataset.vers || 'soi-meme'; rendre() }
+      return
+    }
+    if (ds.montage !== undefined) { choisirMontage(ds.montage); return }
+    if (ds.zero !== undefined) { fermerModale(t.closest('dialog')); if (ds.zero === 'ok') recommencer(); return }
+    if (ds.version !== undefined) { const o = t.closest('[data-option]')?.dataset.option; if (o) { etat.versions[o] = ds.version; rendre() } return }
+    if (ds.case !== undefined) {
+      const o = t.closest('[data-option]')?.dataset.option; if (!o) return
+      const l = new Set(etat.cases[o] ?? []); if (l.has(ds.case)) l.delete(ds.case); else l.add(ds.case)
+      etat.cases[o] = [...l]; rendre(); return
+    }
+    if (ds.nuance !== undefined) { etat.attributs[ds.nuance] = ds.valeur; rendre(); return }
+    if (ds.modele !== undefined) { if (!etat.options[ds.modele]) { cocher(ds.modele); rendre() } return }
+    if (ds.vasp !== undefined) { etat.vasp = !etat.vasp; rendre(); return }
+    if (ds.onglet !== undefined) { ouvrirGroupe(ds.onglet); return }
+    if (ds.ouvrirGroupe !== undefined) { if (etat.ui.groupe === ds.ouvrirGroupe) return; ouvrirGroupe(ds.ouvrirGroupe); return }
+    if (ds.option !== undefined) {
+      if (ev.target.closest('[data-champ="suite"]')) return
+      basculerOption(ds.option)
+    }
+  }
+
+  /** Entrée et Espace activent les éléments cliquables qui ne sont pas de vrais boutons. */
+  function surTouche(ev) {
+    if (ev.key === 'Escape' && voletSlug) { voletSlug = null; rendre(); return }
+    if (ev.key !== 'Enter' && ev.key !== ' ') return
+    const t = ev.target
+    if (!t.matches?.('a[role="button"], [role="checkbox"], [role="radio"], div[role="button"]')) return
+    ev.preventDefault(); t.click()
+  }
+
+  function surSaisie(ev) {
+    const el = ev.target.closest?.('[data-coord]')
+    if (!el) return
+    etat.coordonnees ??= {}
+    etat.coordonnees[el.dataset.coord] = el.type === 'checkbox' ? el.checked : el.value
+    sauver(etat)
+  }
+
+  /** Webflow affiche le bloc de confirmation après l'envoi : on passe à l'étape 3.2. */
+  function surveillerEnvoi() {
+    const conf = $('[data-zone="confirmation"]', racine)
+    const MO = doc.defaultView?.MutationObserver
+    if (!conf || !MO) return
+    new MO(() => {
+      const visible = conf.style.display && conf.style.display !== 'none'
+      if (visible && etat.etape !== 4) { etat.envoye = etat.reference; allerA(4) }
+    }).observe(conf, { attributes: true, attributeFilter: ['style', 'class'] })
+  }
+
+  accessibles(racine)
+  racine.addEventListener('click', surClic)
+  racine.addEventListener('keydown', surTouche)
+  const champRecherche = $('[data-recherche]', racine)
+  champRecherche?.addEventListener('input', () => { recherche = champRecherche.value; appliquerRecherche() })
+  champRecherche?.closest('form')?.addEventListener('submit', (ev) => { ev.preventDefault(); ev.stopPropagation() })   // pas d'envoi Webflow
+  form?.addEventListener('input', surSaisie)
+  form?.addEventListener('change', surSaisie)
+  surveillerEnvoi()
+
+  return {
+    rendre,
+    etat: () => etat,
+    remplacer(e) { etat = e; rendre() },
+    modifier(fn) { fn(etat); rendre() },
+    allerA,
+    ouvrirGroupe,
+  }
+}

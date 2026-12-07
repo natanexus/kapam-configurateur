@@ -1,0 +1,12 @@
+<!-- Page « Configurateur » → Paramètres de la page → Custom code → Inside <head> tag (remplace le code de la v1) -->
+<style>
+  /* Gabarits et listes CMS : jamais affichés. La classe d'état « masque » gagne sur les display des classes cfg_. */
+  [data-gabarits], [data-cms-donnees], [data-config="v11"] .masque { display: none !important; }
+  /* Anti-flash : tant que le script n'a pas rendu la page, étapes, vues et listes restent invisibles. */
+  html:not(.config-prete) [data-config="v11"] :is([data-etape], [data-vue], [data-liste], [data-zone="contact"], [data-zone="barre"]) { visibility: hidden; }
+  /* Les boutons construits dans le Designer sont des blocs lien sans href. */
+  [data-config="v11"] a[type="button"] { cursor: pointer; }
+  [data-config="v11"] .bloque { cursor: not-allowed; }
+  /* Fond des modales (dialog natif). */
+  [data-config="v11"] dialog::backdrop { background: rgba(12, 10, 9, 0.5); }
+</style>
