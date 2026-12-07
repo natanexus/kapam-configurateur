@@ -6,7 +6,7 @@
  */
 import * as R from '../regles.js'
 import { euros, eurosOu, pluriel, recapTexte } from '../format.js'
-import { TEXTES, SECTION_SERVICES, SLUG_BICOLORE, GAMMES_STRATIFIE, HOUSSES, TEINTES_FINITION } from '../config.js'
+import { TEXTES, SECTION_SERVICES, SLUG_BICOLORE, TEINTES_FINITION } from '../config.js'
 import { slugifier } from '../catalogue.js'
 import {
   ETAPES, GROUPES, SOUS_SECTIONS, SOUS_AUTRES, ONGLET_ID, ONGLET_DE_SECTION, CHOIX_EXCLUSIFS, PACKS,
@@ -468,10 +468,10 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const nuanciers = []
     if (ok) {
       nuanciers.push(...liees.map((y) => ligneOption(y.o, y.d)))
-      if (best) nuanciers.push(nuancier('stratifie', etat.options[SLUG_BICOLORE] ? 'Stratifié principal' : 'Mobilier · stratifié', GAMMES_STRATIFIE))
+      if (best) nuanciers.push(nuancier('stratifie', etat.options[SLUG_BICOLORE] ? 'Stratifié principal' : 'Mobilier · stratifié'))
       else { const n = gab('note'); n.textContent = `En ${f.nom}, les coloris de stratifié ne sont pas proposés : ils existent en finition Best.`; nuanciers.push(n) }
-      if (best && etat.options[SLUG_BICOLORE]) nuanciers.push(nuancier('stratifie2', 'Deuxième stratifié', GAMMES_STRATIFIE))
-      nuanciers.push(nuancier('literie', 'Housses de literie', HOUSSES))
+      if (best && etat.options[SLUG_BICOLORE]) nuanciers.push(nuancier('stratifie2', 'Deuxième stratifié'))
+      nuanciers.push(nuancier('literie', 'Housses de literie'))
     }
     remplir(liste('nuanciers'), nuanciers)
 
@@ -507,8 +507,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     }))
 
     /* Onglets et rubriques */
-    const nuances = [etat.attributs.stratifie, etat.attributs.literie].filter(Boolean)
-      .map((s) => [...GAMMES_STRATIFIE, ...HOUSSES].find((g) => g.slug === s)?.nom).filter(Boolean).join(' · ')
+    const nuances = ['stratifie', 'literie'].filter((cle) => etat.attributs[cle])
+      .map((cle) => R.decorChoisi(etat, cat, cle)?.nom ?? R.gammesDe(cat, cle).find((g) => g.slug === etat.attributs[cle])?.nom).filter(Boolean).join(' · ')
     const infos = {
       kit: { actif: true, resume: ok ? `${R.nomKit(k, etat, cat)} · ${f.nom}` : 'À choisir' },
       couleurs: { actif: ok, n: liees.filter(prise).length, resume: ok ? nuances || 'Facultatif' : '' },
@@ -539,23 +539,55 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   }
 
   /** Nuancier réduit aux gammes : les décors (références, photos) attendent la collection Nuanciers. */
-  function nuancier(cleN, titre, gammes) {
-    const proposees = R.gammesProposees(gammes)
+  function nuancier(cleN, titre) {
+    const proposees = R.gammesProposees(R.gammesDe(cat, cleN))
     if (!proposees.length) return null
+    const N = cat.nuanciers?.[cleN === 'stratifie2' ? 'stratifie' : cleN] ?? null     // décors du fichier des nuanciers, s'il est chargé
     const c = gab('nuancier')
     const valeur = etat.attributs[cleN] || proposees.find((g) => !g.prix)?.slug || ''
     const choisie = proposees.find((g) => g.slug === valeur)
+    const decor = R.decorChoisi(etat, cat, cleN)
+    const sup = choisie?.prix ? ` · + ${euros(choisie.prix)}` : ''
     texte(c, 'titre', titre)
-    texte(c, 'choisi', choisie ? choisie.nom + (choisie.prix ? ` · + ${euros(choisie.prix)}` : '') : 'À choisir')
+    texte(c, 'choisi', N ? (decor ? decor.nom + sup : 'À choisir') : choisie ? choisie.nom + sup : 'À choisir')
     remplir(liste('gammes', c), proposees.map((g) => {
       const b = gab('pastille')
       b.dataset.nuance = cleN; b.dataset.valeur = g.slug
       texte(b, 'nom', g.nom); texte(b, 'sous', g.prix ? `+ ${euros(g.prix)}` : 'inclus')
-      const ech = $('[data-champ="echantillon"]', b); if (ech) ech.style.backgroundColor = g.teinte ?? ''
+      const ex = N?.decors.find((d) => d.gamme === g.slug && d.image) ?? N?.decors.find((d) => d.gamme === g.slug)
+      const ech = $('[data-champ="echantillon"]', b)
+      if (ech) { ech.style.backgroundColor = ex?.hex || g.teinte || ''; if (ex?.image) { ech.style.backgroundImage = `url("${ex.image}")`; ech.style.backgroundSize = 'cover' } }
+      if (N) b.title = `${N.decors.filter((d) => d.gamme === g.slug).length} coloris`
       etatChoix(b, { selectionne: valeur === g.slug })
       return b
     }))
-    montrer(liste('familles', c), false); montrer(liste('decors', c), false); montrer($('[data-champ="note"]', c), false)
+    montrer($('[data-champ="note"]', c), false)
+    if (!N) { montrer(liste('familles', c), false); montrer(liste('decors', c), false); return c }
+
+    let decors = N.decors.filter((d) => d.gamme === valeur)
+    const familles = N.familles.filter((x) => decors.some((d) => d.famille === x))
+    etat.ui.familles ??= {}
+    const fam = familles.includes(etat.ui.familles[cleN]) ? etat.ui.familles[cleN] : 'Tous'
+    montrer(liste('familles', c), familles.length > 1)
+    remplir(liste('familles', c), familles.length > 1 ? ['Tous', ...familles].map((x) => {
+      const b = gab('filtre')
+      b.dataset.famille = cleN; b.dataset.valeur = x
+      texte(b, 'nom', x); b.title = `${x === 'Tous' ? decors.length : decors.filter((d) => d.famille === x).length} coloris`
+      etatChoix(b, { selectionne: fam === x })
+      return b
+    }) : [])
+    // « Tous » : rangés par famille, sans intertitre (prototype, 24/11)
+    if (fam !== 'Tous') decors = decors.filter((d) => d.famille === fam)
+    else if (familles.length > 1) decors = familles.flatMap((x) => decors.filter((d) => d.famille === x))
+    remplir(liste('decors', c), decors.map((d) => {
+      const b = gab('decor'), legende = d.nom + (choisie ? ' · ' + choisie.nom : '') + sup
+      b.dataset.decor = cleN; b.dataset.valeur = d.id; b.dataset.gamme = d.gamme
+      b.title = legende; b.setAttribute('aria-label', legende)
+      b.style.backgroundColor = d.hex || ''
+      if (d.image) { b.style.backgroundImage = `url("${d.image}")`; b.style.backgroundSize = 'cover'; b.style.backgroundPosition = 'center' }
+      etatChoix(b, { selectionne: decor?.id === d.id })
+      return b
+    }))
     return c
   }
 
@@ -606,7 +638,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       else if (l.type === 'option') {
         const o = cat.par.options.get(l.option)
         out.push({ g: o ? placeDe(o).g : 'accessoires', libelle: l.nom + (l.versions?.length ? ` · ${l.versions.join(', ')}` : ''), montant: eurosOu(l.montant) })
-      } else out.push({ g: 'couleurs', libelle: `${l.type === 'literie' ? 'Housses de literie' : 'Stratifié'} ${l.nom}`, montant: eurosOu(l.montant) })
+      } else out.push({ g: 'couleurs', libelle: `${l.type === 'literie' ? 'Housses de literie' : l.type === 'stratifie2' ? 'Deuxième stratifié' : 'Stratifié'} ${l.nom}`, detail: l.decor ?? (cat.nuanciers ? 'Décor à choisir' : ''), montant: eurosOu(l.montant) })
     }
     if (!etat.demande && pret()) {
       if (etat.montage === 'soi-meme') out.push({ g: 'montage', libelle: 'Préparation du fourgon', detail: 'Isolation, habillage, plafond, aérations, électricité : à faire de votre côté, avant de poser le kit.', montant: 'à votre charge' })
@@ -816,7 +848,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (!el || !racine.contains(el) || !el.dataset) return null
     if (el.dataset.recherche !== undefined) return null
     if (el.dataset.longueur) return `[data-vehicule="${el.dataset.vehicule}"][data-longueur="${el.dataset.longueur}"]`
-    if (el.dataset.nuance) return `[data-nuance="${el.dataset.nuance}"][data-valeur="${el.dataset.valeur}"]`
+    for (const k of ['nuance', 'decor', 'famille']) if (el.dataset[k]) return `[data-${k}="${el.dataset[k]}"][data-valeur="${el.dataset.valeur}"]`
     const o = el.closest('[data-option]')?.dataset.option
     for (const k of CLES_FOCUS) if (el.dataset[k] !== undefined) return `${o && (k === 'version' || k === 'case') ? `[data-option="${o}"] ` : ''}[data-${tiret(k)}="${el.dataset[k]}"]`
     if (el.dataset.champ === 'case' && o) return `[data-option="${o}"] [data-champ="case"]`
@@ -903,7 +935,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     'fermer-bulle'(t) { t.closest('[data-zone="bulle"]')?.classList.remove('ouvert') },
   }
 
-  const SELECTEUR = ['action', 'situation', 'marque', 'longueur', 'kit', 'finition', 'montage', 'version', 'case', 'nuance', 'modele', 'vasp',
+  const SELECTEUR = ['action', 'situation', 'marque', 'longueur', 'kit', 'finition', 'montage', 'version', 'case', 'nuance', 'decor', 'famille', 'modele', 'vasp',
     'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'option'].map((k) => `[data-${k}]`).join(',')
 
   function surClic(ev) {
@@ -948,7 +980,12 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       const l = new Set(etat.cases[o] ?? []); if (l.has(ds.case)) l.delete(ds.case); else l.add(ds.case)
       etat.cases[o] = [...l]; rendre(); return
     }
-    if (ds.nuance !== undefined) { etat.attributs[ds.nuance] = ds.valeur; rendre(); return }
+    if (ds.nuance !== undefined) {
+      if (etat.attributs[ds.nuance] !== ds.valeur) etat.attributs[ds.nuance + '_decor'] = ''
+      etat.attributs[ds.nuance] = ds.valeur; rendre(); return
+    }
+    if (ds.decor !== undefined) { etat.attributs[ds.decor + '_decor'] = ds.valeur; etat.attributs[ds.decor] = ds.gamme; rendre(); return }
+    if (ds.famille !== undefined) { etat.ui.familles ??= {}; etat.ui.familles[ds.famille] = ds.valeur; rendre(); return }
     if (ds.modele !== undefined) { if (!etat.options[ds.modele]) { cocher(ds.modele); rendre() } return }
     if (ds.vasp !== undefined) { etat.vasp = !etat.vasp; rendre(); return }
     if (ds.onglet !== undefined) { ouvrirGroupe(ds.onglet); return }

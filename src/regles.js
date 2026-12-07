@@ -208,6 +208,14 @@ export function palierMontage(base, c) {
 
 const supplement = (liste, slug) => liste.find((g) => g.slug === slug)?.prix
 export const gammesProposees = (liste) => liste.filter((g) => num(g.prix))
+const NUANCES = [['stratifie', 'stratifie', GAMMES_STRATIFIE], ['stratifie2', 'stratifie', GAMMES_STRATIFIE], ['literie', 'literie', HOUSSES]]
+/** Gammes d'un nuancier : celles du fichier des nuanciers (c.nuanciers, v11) si elles sont chargées, sinon celles de config.js. */
+export const gammesDe = (c, cle) => { const n = NUANCES.find((x) => x[0] === cle); return n ? c?.nuanciers?.[n[1]]?.gammes ?? n[2] : [] }
+/** Décor choisi (attributs.<cle>_decor), s'il appartient bien à la gamme choisie. */
+export const decorChoisi = (e, c, cle) => {
+  const n = NUANCES.find((x) => x[0] === cle), id = e.attributs?.[cle + '_decor']
+  return (n && id && c?.nuanciers?.[n[1]]?.decors.find((d) => d.id === id && d.gamme === e.attributs[cle])) || null
+}
 
 /**
  * Lignes du récapitulatif. Chaque ligne : { type, montant, ... } ; le libellé est construit par la vue.
@@ -238,9 +246,9 @@ export function devis(e, c) {
   }
 
   const a = e.attributs ?? {}
-  for (const [cle, liste, type] of [['stratifie', GAMMES_STRATIFIE, 'stratifie'], ['stratifie2', GAMMES_STRATIFIE, 'stratifie2'], ['literie', HOUSSES, 'literie']]) {
-    const prix = supplement(liste, a[cle])
-    if (num(prix) && prix > 0) lignes.push({ type, valeur: a[cle], nom: liste.find((g) => g.slug === a[cle]).nom, montant: prix })
+  for (const [cle] of NUANCES) {
+    const liste = gammesDe(c, cle), prix = supplement(liste, a[cle])
+    if (num(prix) && prix > 0) lignes.push({ type: cle, valeur: a[cle], nom: liste.find((g) => g.slug === a[cle]).nom, decor: decorChoisi(e, c, cle)?.nom ?? null, montant: prix })
   }
 
   if (indexMontage >= 0) {
@@ -270,9 +278,12 @@ export function nettoyer(e0, c) {
   if (e.kit && e.finition && vehicule(e, c) && !prixKit(e, c).dispo) e.finition = null
   if (e.finition !== 'best') { e.attributs.stratifie = ''; e.attributs.stratifie2 = '' }
   if (!e.options[SLUG_BICOLORE]) e.attributs.stratifie2 = ''
-  for (const [cle, liste] of [['stratifie', GAMMES_STRATIFIE], ['stratifie2', GAMMES_STRATIFIE], ['literie', HOUSSES]]) {
-    if (e.attributs[cle] && !num(supplement(liste, e.attributs[cle]))) e.attributs[cle] = ''
+  // Tant que le fichier des nuanciers est en cours de chargement (v11), on ne juge pas les gammes enregistrées.
+  if (!c.nuanciersEnAttente) for (const [cle] of NUANCES) {
+    if (e.attributs[cle] && !num(supplement(gammesDe(c, cle), e.attributs[cle]))) e.attributs[cle] = ''
+    if (e.attributs[cle + '_decor'] && c.nuanciers && !decorChoisi(e, c, cle)) e.attributs[cle + '_decor'] = ''
   }
+  for (const [cle] of NUANCES) if (!e.attributs[cle] && e.attributs[cle + '_decor']) e.attributs[cle + '_decor'] = ''
   if (e.montage !== 'atelier') e.vasp = false
 
   let change

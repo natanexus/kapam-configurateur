@@ -7,6 +7,8 @@ import { indexer } from '../src/catalogue.js'
 import * as R from '../src/regles.js'
 import { creerApp } from '../src/v11/vues.js'
 import { euros } from '../src/format.js'
+import { normaliser as nuanciersDe } from '../src/v11/nuanciers.js'
+import { readFileSync } from 'node:fs'
 
 const cat = indexer(versCms(normaliser(extrait)))
 const $ = (s) => document.querySelector(s)
@@ -141,6 +143,31 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     $(`[data-modele="${b}"]`).click()
     expect(app.etat().options[a]).toBeUndefined()
     expect(app.etat().options[b]).toBe(true)
+  })
+
+  it('nuanciers : décors du fichier, supplément de la gamme, décor dans le récapitulatif', () => {
+    cat.nuanciers = nuanciersDe(JSON.parse(readFileSync('3d/nuanciers.json', 'utf8')))
+    try {
+      kitEtFinition()
+      app.modifier((e) => { e.finition = 'best' })
+      const N = cat.nuanciers.stratifie, payante = N.gammes.find((g) => g.prix > 0), incluse = N.gammes.find((g) => !g.prix)
+      const bloc = () => $$('[data-liste="nuanciers"] .cfg_nuancier')[0]
+      const decors = () => [...bloc().querySelectorAll('[data-decor="stratifie"]')]
+      expect(decors().length).toBe(N.decors.filter((d) => d.gamme === incluse.slug).length)
+      const avant = R.devis(app.etat(), cat).total
+      bloc().querySelector(`[data-nuance="stratifie"][data-valeur="${payante.slug}"]`).click()
+      expect(decors().length).toBe(N.decors.filter((d) => d.gamme === payante.slug).length)
+      expect(R.devis(app.etat(), cat).total).toBe(avant + payante.prix)
+      const d = decors()[0]; d.click()
+      expect(app.etat().attributs.stratifie_decor).toBe(d.dataset.valeur)
+      expect(bloc().querySelector('[data-champ="choisi"]').textContent).toContain(N.decors.find((x) => x.id === d.dataset.valeur).nom)
+      // filtre de famille, puis retour à la gamme incluse : le décor de l'autre gamme est retiré
+      const f = bloc().querySelectorAll('[data-famille="stratifie"]')[1]; f.click()
+      expect(decors().every((b) => N.decors.find((x) => x.id === b.dataset.valeur).famille === f.dataset.valeur)).toBe(true)
+      bloc().querySelector(`[data-nuance="stratifie"][data-valeur="${incluse.slug}"]`).click()
+      expect(app.etat().attributs.stratifie_decor).toBe('')
+      expect(R.devis(app.etat(), cat).total).toBe(avant)
+    } finally { cat.nuanciers = undefined }
   })
 
   it('aucun mot interdit dans les textes rendus', () => {

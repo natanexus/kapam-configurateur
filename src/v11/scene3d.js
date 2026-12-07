@@ -1,3 +1,5 @@
+import { base3d, texteNuanciers } from './nuanciers.js'
+
 /* Scène 3D de la v11 : branche le module de Thomas (3d/kapam-3d.js, repris tel quel du prototype) sur la page Webflow.
  *
  * Le module attend la page du prototype. On lui fournit donc ce qu'il lit, sans le réécrire :
@@ -9,7 +11,6 @@
 
 const ID_BICOLORE = '3e370bd669cd81ca97bee98459905ce5'   // id en dur dans kapam-3d.js
 const SLUG_BICOLORE = 'mobilier-bicolore'
-const ICI = import.meta.url
 
 const sansAccents = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 const majuscule = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
@@ -52,7 +53,7 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
   const scene = racine.querySelector('[data-vue="2.1"]')
   const cadre = scene?.querySelector('[data-scene="canvas"]')
   if (!win || !scene || !cadre) return null
-  const BASE = base ?? win.KAPAM_3D_BASE ?? new URL('../3d/', ICI).href
+  const BASE = base ?? base3d(win)
 
   let etat = app.etat(), lance = false, page = null, avant = null
   const optionParNom = new Map(cat.options.map((o) => [sansAccents(o.nom), o]))
@@ -126,7 +127,7 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
       Object.defineProperty(win, 'C', { configurable: true, get: () => C })
       win.etat3d = etat3d
       const [nuanciers] = await Promise.all([
-        win.fetch(BASE + 'nuanciers.json').then((r) => (r.ok ? r.text() : '{}')).catch(() => '{}'),
+        texteNuanciers(win, BASE).catch(() => '{}'),
         win.THREE ? null : script(doc, BASE + 'vendor.min.js'),
       ])
       if (!doc.getElementById('nuanciers')) {
