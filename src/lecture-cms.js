@@ -14,8 +14,6 @@ const STATUTS = { 'À valider Willy': 'a-valider', 'Validé': 'valide', 'Retiré
 const MONTAGES = { 'Tous montages': 'tous', 'Atelier uniquement': 'atelier', 'Imposé en atelier': 'impose', 'Inclus en atelier': 'inclus' }
 const TYPES = { 'Choix unique': 'choix', 'Cases cumulables': 'cases', 'Palier de prix': 'palier' }
 const NOMBRES = new Set(['ordre', 'prix', 'prixTtc', 'prixL2', 'prixBest', 'prixBestL2', 'prixVwT5', 'min', 'max'])
-/** Repli tant que la page n'expose pas l'interrupteur « Offerte avec le kit » (Notion, 17/11 : trappe caisson D). */
-const OFFERTES_REPLI = new Set(['trappe-caisson-d'])
 const COLLECTIONS = ['marques', 'plateformes', 'groupes', 'kits', 'finitions', 'vehicules', 'longueurs', 'grille', 'options', 'variantes']
 
 export const nombre = (s) => {
@@ -72,9 +70,9 @@ export function lireCatalogue(racine = document) {
     if (brut[c]) brut[c].push(lireItem(el))
   }
   for (const o of brut.options) o.montage ??= 'tous'
-  // Repère « offerte » sans condition de visibilité dans le Designer : toutes les options le portent, on l'ignore.
-  const lues = brut.options.filter((o) => 'offerte' in o)
-  const sansCondition = lues.length > 1 && lues.every((o) => o.offerte)
-  for (const o of brut.options) o.offerte = sansCondition || !('offerte' in o) ? OFFERTES_REPLI.has(o.slug) : !!o.offerte
+  // Interrupteur CMS « Offerte avec le kit » : Webflow ne rend le repère que sur les items où il est activé.
+  // Un repère présent sur toutes les options = condition de visibilité absente dans le Designer : on l'ignore.
+  const sansCondition = brut.options.length > 1 && brut.options.every((o) => o.offerte)
+  for (const o of brut.options) o.offerte = !sansCondition && !!o.offerte
   return brut
 }
