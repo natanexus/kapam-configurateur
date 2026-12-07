@@ -44,7 +44,7 @@ export function libelleLigne(l) {
 
 /** Récapitulatif en texte, pour le champ caché du formulaire et l'e-mail. */
 export function recapTexte(d) {
-  const lignes = d.lignes.map((l) => `${libelleLigne(l)} : ${eurosOu(l.montant)}`)
+  const lignes = d.lignes.map((l) => `${libelleLigne(l)} : ${l.offerte ? 'offerte' : eurosOu(l.montant)}`)
   lignes.push(`Total indicatif TTC : ${eurosOu(d.total)}${d.incomplet ? ' (incomplet)' : ''}`)
   return lignes.join('\n')
 }

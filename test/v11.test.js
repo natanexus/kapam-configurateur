@@ -223,6 +223,32 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(Object.keys(app.etat().options).length).toBe(avant)
   })
 
+  it('option offerte avec le kit : cochée d’office, à 0 €, non décochable, « Offerte » au récapitulatif', () => {
+    const c2 = structuredClone({ ...cat, par: undefined })
+    const brut = indexer(c2)
+    kitEtFinition()
+    const e0 = app.etat()
+    const cible = brut.options.find((o) => o.section !== 'services-montage' && !o.finitions.length && !o.plateformes.length && !o.dependDe.length
+      && o.montage === 'tous' && R.disponibilite(o, e0, brut).etat === 'ok' && R.num(o.prixTtc) && o.prixTtc > 0)
+    cible.offerte = true
+    const total0 = R.devis(e0, cat).total
+    document.body.innerHTML = PAGE
+    app = creerApp({ document, catalogue: brut, etat: { ...R.etatVide(), v: 11 } })
+    app.rendre()
+    kitEtFinition()
+    expect(app.etat().options[cible.slug]).toBe(true)
+    const d = R.devis(app.etat(), brut)
+    expect(d.total).toBe(total0)
+    expect(d.lignes[1]).toMatchObject({ option: cible.slug, montant: 0, offerte: true })
+    app.basculerOption(cible.slug)
+    expect(app.etat().options[cible.slug]).toBe(true)
+    const ligne = $(`[data-liste="sous-groupes"] [data-option="${cible.slug}"]`)
+    if (ligne) {
+      expect(ligne.classList.contains('inclus')).toBe(true)
+      expect(ligne.querySelector('[data-champ="prix"]').textContent).toBe('Offerte')
+    }
+  })
+
   it('aucun mot interdit dans les textes rendus', () => {
     kitEtFinition()
     clic('[data-montage="atelier"]')

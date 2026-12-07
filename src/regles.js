@@ -134,13 +134,15 @@ export function affichagePrix(o, e, c) {
 /* ------------------------------------------------------ disponibilité --- */
 
 /**
- * { etat: 'ok' | 'masque' | 'bloque' | 'inclus', raison?, motif?, refs? }
+ * { etat: 'ok' | 'masque' | 'bloque' | 'inclus' | 'offerte', raison?, motif?, refs? }
  * Tout vient des champs du CMS : aucune compatibilité écrite en dur ici.
  */
 export function disponibilite(o, e, c) {
   if (o.statut === 'retire' || o.statut === 'a-creer') return { etat: 'masque', raison: 'statut' }
   if (!aUnPrix(o)) return { etat: 'masque', raison: 'prix' }
   if (o.kits.length && e.kit && !o.kits.includes(e.kit)) return { etat: 'masque', raison: 'kit' }
+  // Offerte avec le kit (champ CMS) : toujours cochée, sans prix, dès qu'un kit qui l'accepte est choisi.
+  if (o.offerte) return e.kit ? { etat: 'offerte', raison: 'offerte', motif: 'Offerte avec le kit.' } : { etat: 'masque', raison: 'kit' }
 
   const v = vehicule(e, c)
   const noms = (slugs, index) => slugs.map((s) => index.get(s)?.nom ?? s).join(' ou ')
@@ -229,6 +231,10 @@ export function devis(e, c) {
     lignes.push({ type: 'kit', kit: k.slug, nomKit: nomKit(k, e, c), finition: f.slug, nomFinition: f.nom,
       longueur: longueur(e, c)?.etiquette ?? null, montant: pk.prix, aCompleter: pk.aCompleter })
   }
+  // Options offertes avec le kit : juste sous le kit, à 0 €.
+  if (k) for (const o of c.options) {
+    if (o.offerte && e.options[o.slug] && disponibilite(o, e, c).etat === 'offerte') lignes.push({ type: 'option', option: o.slug, nom: o.nom, versions: [], montant: 0, offerte: true })
+  }
   let indexMontage = -1
   if (e.montage === 'atelier' && optMontage(c)) { indexMontage = lignes.length; lignes.push(null) }
   const w = optVasp(c)
@@ -237,7 +243,7 @@ export function devis(e, c) {
   for (const o of c.options) {
     if (o.section === SECTION_SERVICES || o.slug === SLUG_MONTAGE || o.slug === SLUG_VASP) continue
     if (!e.options[o.slug]) continue
-    if (['bloque', 'masque', 'inclus'].includes(disponibilite(o, e, c).etat)) continue
+    if (['bloque', 'masque', 'inclus', 'offerte'].includes(disponibilite(o, e, c).etat)) continue
     const choisies = versionsCases(o, e, c).filter((x) => (e.cases?.[o.slug] ?? []).includes(x.slug))
     const version = versionsChoix(o, e, c).find((x) => x.slug === e.versions?.[o.slug])
     lignes.push({ type: 'option', option: o.slug, nom: o.nom,
@@ -289,6 +295,9 @@ export function nettoyer(e0, c) {
   let change
   do {
     change = false
+    for (const o of c.options) {
+      if (o.offerte && !e.options[o.slug] && disponibilite(o, e, c).etat === 'offerte') { e.options[o.slug] = true; change = true }
+    }
     for (const slug of Object.keys(e.options)) {
       const o = c.par.options.get(slug)
       if (!o || ['bloque', 'masque'].includes(disponibilite(o, e, c).etat)) {

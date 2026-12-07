@@ -135,7 +135,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       .map((o) => ({ o, d: dispo(o), s: placeDe(o).s }))
       .filter((x) => x.d.etat !== 'masque')
   }
-  const prise = (x) => etat.options[x.o.slug] && !['bloque', 'masque', 'inclus'].includes(x.d.etat)
+  const prise = (x) => etat.options[x.o.slug] && !['bloque', 'masque', 'inclus', 'offerte'].includes(x.d.etat)
   function compteChoisies(items) {
     const pris = items.filter(prise)
     return { n: pris.length, montant: somme(pris.map((x) => R.prixOption(x.o, etat, cat))) }
@@ -211,6 +211,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   }
 
   function prixLigne(o, d) {
+    if (d.etat === 'offerte') return 'Offerte'
     if (d.etat === 'inclus') return 'Compris'
     const a = R.affichagePrix(o, etat, cat)
     if (a.prefixe === 'inclus') return 'Inclus'
@@ -238,7 +239,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     c.dataset.option = o.slug
     c.dataset.nom = norm(`${o.nom} ${o.sousLibelle ?? ''}`)
     const selectionne = !!etat.options[o.slug] && d.etat === 'ok'
-    const bloque = d.etat === 'bloque', inclus = d.etat === 'inclus'
+    const bloque = d.etat === 'bloque', inclus = d.etat === 'inclus' || d.etat === 'offerte'
     texte(c, 'titre', o.nom); texteOuRien(c, 'sous', inclus ? d.motif : sousContexte(o))
     texteOuRien(c, 'prix', prixLigne(o, d))
     const photo = $('[data-champ="photo"]', c); image(photo, o.visuel, ''); montrer(photo, !!o.visuel)
@@ -660,7 +661,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       } else if (l.type === 'vasp') out.push({ g: 'montage', libelle: l.nom, montant: eurosOu(l.montant) })
       else if (l.type === 'option') {
         const o = cat.par.options.get(l.option)
-        out.push({ g: o ? placeDe(o).g : 'accessoires', libelle: l.nom + (l.versions?.length ? ` · ${l.versions.join(', ')}` : ''), montant: eurosOu(l.montant) })
+        out.push({ g: o ? placeDe(o).g : 'accessoires', libelle: l.nom + (l.versions?.length ? ` · ${l.versions.join(', ')}` : ''), montant: l.offerte ? 'Offerte' : eurosOu(l.montant) })
       } else out.push({ g: 'couleurs', libelle: `${l.type === 'literie' ? 'Housses de literie' : l.type === 'stratifie2' ? 'Deuxième stratifié' : 'Stratifié'} ${l.nom}`, detail: l.decor ?? (cat.nuanciers ? 'Décor à choisir' : ''), montant: eurosOu(l.montant) })
     }
     // Décor choisi dans une gamme incluse : pas de montant, mais l'atelier doit le lire dans la demande.
@@ -797,7 +798,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     mettre('rubrique', GROUPES.find((g) => g.id === placeDe(o).g)?.titre)
     mettre('titre', o.nom); mettre('prix', vasp ? `+ ${eurosOu(o.prixTtc)}` : prixLigne(o, d))
     mettre('description', sousContexte(o)); mettre('aide', o.noteClient)
-    mettre('motif', d.etat === 'bloque' || d.etat === 'inclus' ? d.motif : '')
+    mettre('motif', ['bloque', 'inclus', 'offerte'].includes(d.etat) ? d.motif : '')
     montrer(c('versions'), false); montrer(c('alerte'), false)
     image(c('photo'), o.visuel, o.nom); montrer(c('photo'), !!o.visuel)
     montrer($('[data-action="volet-3d"]', volet), false)
@@ -1009,7 +1010,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   function basculerOption(slug) {
     const o = cat.par.options.get(slug); if (!o) return
     const d = dispo(o)
-    if (d.etat === 'inclus' || d.etat === 'masque') return
+    if (d.etat === 'inclus' || d.etat === 'offerte' || d.etat === 'masque') return
     if (d.etat === 'bloque') { if (d.raison === 'atelier') ouvrirGroupe('montage'); else if (d.raison === 'finition') ouvrirGroupe('kit'); else if (d.motif) toast(d.motif); return }
     if (etat.options[slug]) decocher(slug); else cocher(slug)
     rendre()
