@@ -5,6 +5,8 @@ import { charger, sauver, effacer, surChangement } from '../etat.js'
 import { creerApp } from './vues.js'
 import { brancherScene3d } from './scene3d.js'
 import { chargerNuanciers } from './nuanciers.js'
+import { etatDuLien } from './partage.js'
+import { etatVide } from '../regles.js'
 
 export * from '../regles.js'
 export { indexer, lireCatalogue, creerApp }
@@ -20,7 +22,10 @@ function demarrer() {
   const racine = document.querySelector('[data-config="v11"]')
   if (!racine) return
   const catalogue = indexer(lireCatalogue(document))
-  const etat0 = migrer(charger())
+  // Lien partagé « #config=… » : il remplace la configuration enregistrée, puis disparaît de la barre d'adresse.
+  const partage = etatDuLien(location.hash, catalogue, etatVide)
+  if (/^#config=/.test(location.hash)) { try { history.replaceState(null, '', location.href.split('#')[0]) } catch { /* ignoré */ } }
+  const etat0 = partage ?? migrer(charger())
   catalogue.nuanciersEnAttente = true      // ne pas juger les gammes et décors enregistrés avant d'avoir le fichier
   const app = creerApp({ document, catalogue, etat: etat0, sauver, effacer })
   surChangement((e) => app.remplacer(migrer(e)))

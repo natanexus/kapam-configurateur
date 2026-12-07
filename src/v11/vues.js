@@ -8,6 +8,7 @@ import * as R from '../regles.js'
 import { euros, eurosOu, pluriel, recapTexte } from '../format.js'
 import { TEXTES, SECTION_SERVICES, SLUG_BICOLORE, TEINTES_FINITION } from '../config.js'
 import { slugifier } from '../catalogue.js'
+import { coder } from './partage.js'
 import {
   ETAPES, GROUPES, SOUS_SECTIONS, SOUS_AUTRES, ONGLET_ID, ONGLET_DE_SECTION, CHOIX_EXCLUSIFS, PACKS,
   FORMULES, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
@@ -515,7 +516,9 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     /* 7 · Récapitulatif */
     items.recap = ok ? lignesGroupe('recap') : []
     for (const l of $$('[data-liste="devis"]', racine)) remplir(l, tableDevis(d))
-    montrer($('[data-bloc="sauvegarde"]', racine), false)    // partage et envoi par e-mail : à brancher avec Thomas
+    // Garder sa configuration : partage et lien. L'envoi par e-mail et le PDF attendent la destination (Thomas).
+    montrer($('[data-bloc="sauvegarde"]', racine), ok)
+    for (const b of $$('[data-bloc="sauvegarde"] [data-sauver]', racine)) montrer(b, b.dataset.sauver === 'lien' || b.dataset.sauver === 'partager')
     montrer($('[data-bloc="completer"]', racine), items.recap.length > 0)
     remplir(liste('completer'), items.recap.map(({ o, d: dd }) => {
       const c = gab('carte-plus'), sel = !!etat.options[o.slug] && dd.etat === 'ok'
@@ -928,6 +931,24 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   }
 
   const modale = (nom) => $(`[data-modale="${nom}"]`, racine)
+  /* ------------------------------------------------ garder sa configuration --- */
+
+  const lienConfig = () => { const l = doc.defaultView.location; return l.href.split('#')[0] + coder(etat) }
+  async function copierLien() {
+    const lien = lienConfig(), w = doc.defaultView
+    try { await w.navigator.clipboard.writeText(lien); toast('Lien de votre configuration copié.') }
+    catch { try { w.history.replaceState(null, '', lien) } catch { /* ignoré */ } toast("Le lien de votre configuration est dans la barre d'adresse.") }
+  }
+  async function partagerConfig() {
+    const nav = doc.defaultView.navigator, k = R.kit(etat, cat), f = R.finition(etat, cat), d = R.devis(etat, cat)
+    const titre = 'Ma configuration Kapam'
+    const text = `${titre}${k ? ` : ${R.nomKit(k, etat, cat)}` : ''}${f ? ` · ${f.nom}` : ''}${d.lignes.length && !d.incomplet ? ` · ${euros(d.total)} (prix indicatif)` : ''}`
+    if (nav.share) {
+      try { await nav.share({ title: titre, text, url: lienConfig() }); return } catch (err) { if (err?.name === 'AbortError') return }
+    }
+    return copierLien()
+  }
+
   function ouvrirModale(nom) { const m = modale(nom); if (!m || m.open) return; if (m.showModal) m.showModal(); else m.setAttribute('open', '') }
   function fermerModale(m) { if (!m) return; if (m.close) m.close(); else m.removeAttribute('open') }
 
@@ -1081,7 +1102,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   }
 
   const SELECTEUR = ['action', 'situation', 'marque', 'longueur', 'kit', 'finition', 'montage', 'version', 'case', 'nuance', 'decor', 'famille', 'exemple', 'autonomie', 'modele', 'vasp',
-    'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'option'].map((k) => `[data-${k}]`).join(',')
+    'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'sauver', 'option'].map((k) => `[data-${k}]`).join(',')
 
   function surClic(ev) {
     if (ev.target === $('[data-zone="volet-fond"]', racine)) { voletSlug = null; rendre(); return }
@@ -1096,6 +1117,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       return
     }
     if (ds.allerGroupe !== undefined) { fermerModale(t.closest('dialog')); ouvrirGroupe(ds.allerGroupe); return }
+    if (ds.sauver !== undefined) { if (ds.sauver === 'lien') copierLien(); else if (ds.sauver === 'partager') partagerConfig(); return }
     if (t.classList.contains('bloque') && ds.option === undefined) return
     if (ds.situation !== undefined) { etat.situation = ds.situation; etat.demande = null; rendre(); return }
     if (ds.marque !== undefined) {
@@ -1189,5 +1211,6 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     allerA,
     ouvrirGroupe,
     basculerOption,
+    lienConfig,
   }
 }

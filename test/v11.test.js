@@ -9,6 +9,7 @@ import { creerApp } from '../src/v11/vues.js'
 import { euros } from '../src/format.js'
 import { normaliser as nuanciersDe } from '../src/v11/nuanciers.js'
 import { readFileSync } from 'node:fs'
+import { coder, decoder, etatDuLien } from '../src/v11/partage.js'
 
 const cat = indexer(versCms(normaliser(extrait)))
 const $ = (s) => document.querySelector(s)
@@ -247,6 +248,24 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
       expect(ligne.classList.contains('inclus')).toBe(true)
       expect(ligne.querySelector('[data-champ="prix"]').textContent).toBe('Offerte')
     }
+  })
+
+  it('lien de partage : aller-retour de la configuration, sans les coordonnées', () => {
+    kitEtFinition()
+    app.modifier((e) => { e.coordonnees = { email: 'x@exemple.fr' }; e.montage = 'atelier' })
+    const e = app.etat()
+    const lien = app.lienConfig()
+    expect(lien).toMatch(/#config=[A-Za-z0-9_-]+$/)
+    const o = decoder(lien.slice(lien.indexOf('#')))
+    expect(o).toMatchObject({ vehicule: e.vehicule, longueur: e.longueur, kit: e.kit, finition: e.finition, montage: 'atelier' })
+    expect(JSON.stringify(o)).not.toContain('exemple.fr')
+    const e2 = etatDuLien(coder(e), cat, R.etatVide)
+    expect(e2).toMatchObject({ etape: 2, v: 11, kit: e.kit, finition: e.finition, marque: e.marque, ui: { groupe: 'recap' } })
+    expect(R.devis(e2, cat).total).toBe(R.devis(e, cat).total)
+    expect(etatDuLien('#config=abc', cat, R.etatVide)).toBe(null)
+    expect(etatDuLien(coder({ ...e, vehicule: 'inconnu' }), cat, R.etatVide)).toBe(null)
+    expect($('[data-bloc="sauvegarde"]').classList.contains('masque')).toBe(false)
+    expect($$('[data-bloc="sauvegarde"] [data-sauver]').filter((x) => !x.classList.contains('masque')).map((x) => x.dataset.sauver)).toEqual(['partager', 'lien'])
   })
 
   it('aucun mot interdit dans les textes rendus', () => {
