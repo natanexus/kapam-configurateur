@@ -13,8 +13,10 @@ import { slugifier } from './catalogue.js'
 const STATUTS = { 'À valider Willy': 'a-valider', 'Validé': 'valide', 'Retiré': 'retire', 'À créer': 'a-creer' }
 const MONTAGES = { 'Tous montages': 'tous', 'Atelier uniquement': 'atelier', 'Imposé en atelier': 'impose', 'Inclus en atelier': 'inclus' }
 const TYPES = { 'Choix unique': 'choix', 'Cases cumulables': 'cases', 'Palier de prix': 'palier' }
-const NOMBRES = new Set(['ordre', 'prix', 'prixTtc', 'prixL2', 'prixBest', 'prixBestL2', 'prixVwT5', 'min', 'max'])
-const COLLECTIONS = ['marques', 'plateformes', 'groupes', 'kits', 'finitions', 'vehicules', 'longueurs', 'grille', 'options', 'variantes']
+const NOMBRES = new Set(['ordre', 'prix', 'prixTtc', 'prixL2', 'prixBest', 'prixBestL2', 'prixVwT5', 'min', 'max', 'supplement'])
+const COLLECTIONS = ['marques', 'plateformes', 'groupes', 'kits', 'finitions', 'vehicules', 'longueurs', 'grille', 'options', 'variantes', 'nuanciers', 'decors']
+/** Clé du catalogue brut quand elle diffère de data-item (cat.nuanciers est déjà pris par les nuanciers assemblés). */
+const CLES = { nuanciers: 'gammesNuanciers' }
 
 export const nombre = (s) => {
   if (s == null || String(s).trim() === '') return null
@@ -51,6 +53,8 @@ function lireItem(el) {
   for (const img of el.querySelectorAll(':scope > img[data-champ]')) o[img.dataset.champ] = srcImage(img)
   const teinte = el.querySelector(':scope > [data-champ="teinte"]')
   if (teinte) o.teinte = couleur(teinte)
+  const fond = el.querySelector(':scope > [data-champ="couleur"]')
+  if (fond) o.couleur = couleur(fond)
   const reco = el.querySelector(':scope > [data-champ="recommande"]')
   if (reco || el.dataset.item === 'vehicules') o.recommande = !!reco && !reco.classList.contains('w-condition-invisible')
   const offerte = el.querySelector(':scope > [data-champ="offerte"]')
@@ -64,9 +68,9 @@ function lireItem(el) {
 /** @returns {import('./catalogue.js').CatalogueBrut} */
 export function lireCatalogue(racine = document) {
   const zone = racine.querySelector('[data-cms-donnees]') ?? racine
-  const brut = Object.fromEntries(COLLECTIONS.map((c) => [c, []]))
+  const brut = Object.fromEntries(COLLECTIONS.map((c) => [CLES[c] ?? c, []]))
   for (const el of zone.querySelectorAll('[data-item]')) {
-    const c = el.dataset.item
+    const c = CLES[el.dataset.item] ?? el.dataset.item
     if (brut[c]) brut[c].push(lireItem(el))
   }
   for (const o of brut.options) o.montage ??= 'tous'

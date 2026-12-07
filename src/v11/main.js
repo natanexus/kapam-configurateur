@@ -4,12 +4,12 @@ import { indexer } from '../catalogue.js'
 import { charger, sauver, effacer, surChangement } from '../etat.js'
 import { creerApp } from './vues.js'
 import { brancherScene3d } from './scene3d.js'
-import { chargerNuanciers } from './nuanciers.js'
+import { chargerNuanciers, depuisCms, completer } from './nuanciers.js'
 import { etatDuLien } from './partage.js'
 import { etatVide } from '../regles.js'
 
 export * from '../regles.js'
-export { indexer, lireCatalogue, creerApp }
+export { indexer, lireCatalogue, creerApp, depuisCms }
 
 /** État enregistré par la v1 (étapes 1.1, 1.2, 1.3, 2.1, 3.1, 3.2) → étapes de la v11 (1.1, 1.2, 2.1, 3.1, 3.2). */
 export function migrer(e) {
@@ -21,12 +21,15 @@ export function migrer(e) {
 function demarrer() {
   const racine = document.querySelector('[data-config="v11"]')
   if (!racine) return
-  const catalogue = indexer(lireCatalogue(document))
+  const brut = lireCatalogue(document)
+  const catalogue = indexer(brut)
+  const nuanciersCms = depuisCms(brut)      // gammes et décors du CMS ; null si les listes ne sont pas sur la page
   // Lien partagé « #config=… » : il remplace la configuration enregistrée, puis disparaît de la barre d'adresse.
   const partage = etatDuLien(location.hash, catalogue, etatVide)
   if (/^#config=/.test(location.hash)) { try { history.replaceState(null, '', location.href.split('#')[0]) } catch { /* ignoré */ } }
   const etat0 = partage ?? migrer(charger())
-  catalogue.nuanciersEnAttente = true      // ne pas juger les gammes et décors enregistrés avant d'avoir le fichier
+  if (nuanciersCms) catalogue.nuanciers = nuanciersCms
+  else catalogue.nuanciersEnAttente = true      // repli sur le fichier : ne pas juger les gammes et décors enregistrés avant de l'avoir
   const app = creerApp({ document, catalogue, etat: etat0, sauver, effacer })
   surChangement((e) => app.remplacer(migrer(e)))
   // ?formule=atelier ou ?formule=kit : présélection depuis les pages Formule.
@@ -39,7 +42,7 @@ function demarrer() {
   const nuanciers = () => {
     if (nuanciersDemandes || app.etat().etape < 2) return
     nuanciersDemandes = true
-    chargerNuanciers(window).then((n) => { catalogue.nuanciers = n }, (err) => console.warn('Nuanciers indisponibles :', err))
+    chargerNuanciers(window).then((n) => { catalogue.nuanciers = nuanciersCms ? completer(nuanciersCms, n) : n }, (err) => console.warn('Nuanciers indisponibles :', err))
       .finally(() => { catalogue.nuanciersEnAttente = false; app.rendre() })
   }
   racine.addEventListener('kapam:configuration', nuanciers)

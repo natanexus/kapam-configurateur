@@ -7,7 +7,8 @@ import { indexer } from '../src/catalogue.js'
 import * as R from '../src/regles.js'
 import { creerApp } from '../src/v11/vues.js'
 import { euros } from '../src/format.js'
-import { normaliser as nuanciersDe } from '../src/v11/nuanciers.js'
+import { normaliser as nuanciersDe, depuisCms, completer } from '../src/v11/nuanciers.js'
+import { lireCatalogue } from '../src/lecture-cms.js'
 import { readFileSync } from 'node:fs'
 import { coder, decoder, etatDuLien } from '../src/v11/partage.js'
 
@@ -144,6 +145,31 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     $(`[data-modele="${b}"]`).click()
     expect(app.etat().options[a]).toBeUndefined()
     expect(app.etat().options[b]).toBe(true)
+  })
+
+  it('nuanciers : gammes et décors lus dans les listes CMS (ordre, statut Retiré, couleur du fichier en complément)', () => {
+    const d = document.implementation.createHTMLDocument('')
+    const decor = (slug, gamme, ordre, famille, statut = 'Validé') => `<div data-item="decors" data-slug="${slug}" data-nom="Décor ${slug}" data-reference="${slug.toUpperCase()}" data-gamme="${gamme}" data-famille="${famille}" data-cle-3d="${slug.toUpperCase()}" data-ordre="${ordre}" data-statut="${statut}"><img data-champ="visuel" src="https://exemple.test/${slug}.jpg"><div data-champ="couleur"></div></div>`
+    d.body.innerHTML = `<div data-cms-donnees>
+      <div data-item="nuanciers" data-slug="design" data-nom="Design" data-nuancier="Stratifié" data-supplement="79" data-ordre="2" data-statut="Validé"></div>
+      <div data-item="nuanciers" data-slug="basic" data-nom="Basic" data-nuancier="Stratifié" data-supplement="0" data-ordre="1" data-statut="Validé"></div>
+      <div data-item="nuanciers" data-slug="velours" data-nom="Velours" data-nuancier="Tissu" data-supplement="100" data-ordre="1" data-statut="Validé"></div>
+      <div data-item="nuanciers" data-slug="ancien" data-nom="Ancien" data-nuancier="Tissu" data-ordre="2" data-statut="Retiré"></div>
+      ${decor('b2', 'basic', 2, 'Bois')}${decor('d1', 'design', 1, 'Uni')}${decor('b1', 'basic', 1, 'Uni')}${decor('b1', 'basic', 1, 'Uni')}
+      ${decor('b3', 'basic', 3, 'Uni', 'Retiré')}${decor('v1', 'velours', 1, 'Uni')}${decor('a1', 'ancien', 1, 'Uni')}
+    </div>`
+    const brut = lireCatalogue(d)
+    expect(brut.gammesNuanciers.length).toBe(4)
+    const N = depuisCms(brut)
+    expect(N.stratifie.gammes.map((g) => [g.slug, g.prix])).toEqual([['basic', 0], ['design', 79]])
+    expect(N.stratifie.decors.map((x) => x.id)).toEqual(['B1', 'B2', 'D1'])       // doublon et « Retiré » écartés, rangés par gamme puis ordre
+    expect(N.stratifie.familles).toEqual(['Uni', 'Bois'])
+    expect(N.stratifie.decors[0].image).toBe('https://exemple.test/b1.jpg')
+    expect(N.literie.gammes.map((g) => g.slug)).toEqual(['velours'])
+    expect(N.literie.decors.map((x) => x.id)).toEqual(['V1'])
+    completer(N, { stratifie: { decors: [{ id: 'B1', hex: '#aabbcc' }] } })
+    expect(N.stratifie.decors[0].hex).toBe('#aabbcc')
+    expect(depuisCms({ gammesNuanciers: [], decors: [] })).toBeNull()
   })
 
   it('nuanciers : décors du fichier, supplément de la gamme, décor dans le récapitulatif', () => {

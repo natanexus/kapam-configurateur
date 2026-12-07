@@ -1,5 +1,7 @@
-/* Nuanciers (stratifié, tissu) : lus dans 3d/nuanciers.json, le fichier du prototype que lit aussi la scène 3D.
- * Étape provisoire : ils passeront dans le CMS Webflow une fois la liste validée ; `normaliser` restera le format commun.
+/* Nuanciers (stratifié, tissu).
+ * Source : les collections CMS « Config · Nuanciers » (gammes) et « Config · Décors », lues dans les listes cachées (`depuisCms`).
+ * 3d/nuanciers.json (fichier du prototype) reste lu par la scène 3D pour ses paramètres de rendu, relié par la « Clé 3D » ;
+ * il sert aussi de repli quand les listes CMS sont absentes de la page, et complète la couleur d'un décor qui n'en a pas.
  */
 import { slugifier } from '../catalogue.js'
 
@@ -47,4 +49,46 @@ export function normaliser(json, win) {
 
 export async function chargerNuanciers(win) {
   return normaliser(JSON.parse(await texteNuanciers(win)), win)
+}
+
+const FAMILLES = ['Uni', 'Bois', 'Matière']
+const parOrdre = (a, b) => (a.ordre ?? 1e9) - (b.ordre ?? 1e9) || String(a.nom).localeCompare(String(b.nom), 'fr')
+
+/**
+ * Collections CMS → même format que `normaliser`. Les items « Retiré » sont écartés.
+ * L'identifiant d'un décor est sa « Clé 3D » (celle du fichier 3D), à défaut son slug.
+ * @returns {object|null} null si la page ne contient pas les listes (repli sur le fichier).
+ */
+export function depuisCms(brut) {
+  const gammes = (brut?.gammesNuanciers ?? []).filter((g) => g.slug && g.statut !== 'retire')
+  const decors = (brut?.decors ?? []).filter((d) => d.slug && d.statut !== 'retire')
+  if (!gammes.length || !decors.length) return null
+  // Fond non lié au champ Couleur dans le Designer : tous les décors portent la couleur de la classe, on l'ignore.
+  const sansLiaison = decors.length > 1 && decors.every((d) => d.couleur === decors[0].couleur)
+  const out = {}
+  for (const [cle, table] of Object.entries(TABLES)) {
+    const G = gammes.filter((g) => g.nuancier === table).sort(parOrdre)
+    if (!G.length) continue
+    const rang = new Map(G.map((g, i) => [g.slug, i]))
+    const vus = new Set()
+    const D = decors.filter((d) => rang.has(d.gamme) && !vus.has(d.slug) && vus.add(d.slug))
+      .sort((a, b) => rang.get(a.gamme) - rang.get(b.gamme) || parOrdre(a, b))
+    if (!D.length) continue
+    const familles = new Set(D.map((d) => d.famille).filter(Boolean))
+    out[cle] = {
+      gammes: G.map((g) => ({ slug: g.slug, nom: g.nom, prix: g.supplement || 0, note: g.note ?? '' })),
+      familles: [...FAMILLES.filter((f) => familles.has(f)), ...[...familles].filter((f) => !FAMILLES.includes(f))],
+      decors: D.map((d) => ({ id: d['cle-3d'] ?? d.slug, nom: d.nom, ref: d.reference ?? d.nom, gamme: d.gamme, famille: d.famille ?? '', hex: (!sansLiaison && d.couleur) || '', image: d.visuel ?? '', detail: d.detail ?? '' })),
+    }
+  }
+  return Object.keys(out).length ? out : null
+}
+
+/** Couleur manquante dans le CMS (fond non lié dans le Designer) : reprise du fichier 3D, par identifiant. */
+export function completer(nuanciers, fichier) {
+  for (const [cle, N] of Object.entries(nuanciers ?? {})) {
+    const par = new Map((fichier?.[cle]?.decors ?? []).map((d) => [d.id, d]))
+    for (const d of N.decors) if (!d.hex) d.hex = par.get(d.id)?.hex ?? ''
+  }
+  return nuanciers
 }
