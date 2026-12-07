@@ -83,6 +83,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (!img) {
       img = doc.createElement('img')
       Object.assign(img.style, { width: '100%', height: '100%', objectFit: ajustement, display: 'block' })
+      // Logo (SVG sans taille propre) : centré dans son cadre, sans le déborder.
+      if (ajustement === 'contain') { conteneur.style.position = 'relative'; Object.assign(img.style, { position: 'absolute', inset: '14%', width: '72%', height: '72%' }) }
       conteneur.appendChild(img)
     }
     img.src = src; img.alt = alt; img.loading = 'lazy'; img.decoding = 'async'
@@ -195,6 +197,18 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
   /* ---------------------------------------------------- lignes d'options --- */
 
+  /** Sous-libellé lu par le client : les mentions de travail du CMS (tarifs ST / BT, « selon la finition ») sont retirées. */
+  function sousContexte(o) {
+    let t = (o.sousLibelle || '').trim()
+    if (!t) return ''
+    const f = R.finition(etat, cat)
+    if (f && /bois brut/i.test(t) && /stratifi/i.test(t)) return `En ${f.nom} : ${f.slug === 'best' ? 'stratifié' : 'bois brut'}`
+    if (/^Tarif selon/i.test(t) || /^Kit \S+ uniquement/i.test(t)) return ''
+    if (/€ en montage soi-même/i.test(t)) return 'Fourniture à poser vous-même'
+    return t.replace(/\s*·\s*ST\s*[\d.,]+\s*€\s*\/\s*BT\s*[\d.,]+\s*€/i, '').replace(/\s*·\s*[\d\s.,]+€\s*sur VW T5[^·]*/i, '')
+      .replace(/^Véhicules \S+ uniquement\s*·\s*/i, '').trim()
+  }
+
   function prixLigne(o, d) {
     if (d.etat === 'inclus') return 'Compris'
     const a = R.affichagePrix(o, etat, cat)
@@ -224,7 +238,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     c.dataset.nom = norm(`${o.nom} ${o.sousLibelle ?? ''}`)
     const selectionne = !!etat.options[o.slug] && d.etat === 'ok'
     const bloque = d.etat === 'bloque', inclus = d.etat === 'inclus'
-    texte(c, 'titre', o.nom); texteOuRien(c, 'sous', inclus ? d.motif : o.sousLibelle)
+    texte(c, 'titre', o.nom); texteOuRien(c, 'sous', inclus ? d.motif : sousContexte(o))
     texteOuRien(c, 'prix', prixLigne(o, d))
     const photo = $('[data-champ="photo"]', c); image(photo, o.visuel, ''); montrer(photo, !!o.visuel)
     const teaser = bloque && (d.raison === 'atelier' || d.raison === 'finition')
@@ -260,7 +274,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     remplir(liste('modeles', c), membres.map((x) => {
       const m = gab('modele'), o = x.o, p = R.prixOption(o, etat, cat)
       m.dataset.modele = o.slug
-      texte(m, 'nom', o.nom); texteOuRien(m, 'desc', o.sousLibelle)
+      texte(m, 'nom', o.nom); texteOuRien(m, 'desc', sousContexte(o))
       texteOuRien(m, 'reco', g.reco === cle(o) ? 'Recommandé' : '')
       texte(m, 'prix', x === ref || !R.num(p) || !R.num(pRef) ? eurosOu(p) : p === pRef ? 'Même prix' : `${p > pRef ? '+' : '−'} ${euros(Math.abs(p - pRef))}`)
       const photo = $('[data-champ="photo"]', m); image(photo, o.visuel, '')
@@ -670,7 +684,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       const gs = groupeSuivant()
       etatChoix(suiv, { bloque: !gs && !etapeComplete() })
       const lib = $('span', suiv) ?? suiv
-      lib.textContent = gs ? `Suivante : ${gs.court}` : i === 2 ? 'Suivante : Coordonnées' : i === 3 ? 'Envoyer ma demande' : 'Suivante'
+      lib.textContent = gs ? `Suivante : ${gs.court}` : i === 2 && etat.ui.groupe === 'recap' ? 'Suivante : Coordonnées' : i === 3 ? 'Envoyer ma demande' : 'Suivante'
       suiv.title = i === 2 && !etapeComplete() ? 'Choisissez le kit, la finition puis la formule de montage' : ''
     }
     const pop = $('[data-modale="devis"]', racine)
@@ -722,7 +736,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const mettre = (n, t) => { const el = c(n); if (el) { el.textContent = t ?? ''; montrer(el, !!t) } }
     mettre('rubrique', GROUPES.find((g) => g.id === placeDe(o).g)?.titre)
     mettre('titre', o.nom); mettre('prix', vasp ? `+ ${eurosOu(o.prixTtc)}` : prixLigne(o, d))
-    mettre('description', o.sousLibelle); mettre('aide', o.noteClient)
+    mettre('description', sousContexte(o)); mettre('aide', o.noteClient)
     mettre('motif', d.etat === 'bloque' || d.etat === 'inclus' ? d.motif : '')
     montrer(c('versions'), false); montrer(c('alerte'), false)
     image(c('photo'), o.visuel, o.nom); montrer(c('photo'), !!o.visuel)
@@ -897,7 +911,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (ev.target.tagName === 'DIALOG') { fermerModale(ev.target); return }      // clic sur le fond de la modale
     const t = ev.target.closest(SELECTEUR)
     if (!t || !racine.contains(t)) return
-    if (t.tagName === 'A' && !t.hasAttribute('href')) ev.preventDefault()
+    if (t.tagName === 'A' && (t.getAttribute('href') ?? '#') === '#') ev.preventDefault()   // bloc lien Webflow : pas de saut en haut de page
     const ds = t.dataset
     if (ds.action) {
       if (t.classList.contains('bloque')) return
