@@ -640,6 +640,11 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
         out.push({ g: o ? placeDe(o).g : 'accessoires', libelle: l.nom + (l.versions?.length ? ` · ${l.versions.join(', ')}` : ''), montant: eurosOu(l.montant) })
       } else out.push({ g: 'couleurs', libelle: `${l.type === 'literie' ? 'Housses de literie' : l.type === 'stratifie2' ? 'Deuxième stratifié' : 'Stratifié'} ${l.nom}`, detail: l.decor ?? (cat.nuanciers ? 'Décor à choisir' : ''), montant: eurosOu(l.montant) })
     }
+    // Décor choisi dans une gamme incluse : pas de montant, mais l'atelier doit le lire dans la demande.
+    for (const [cle, lib] of [['stratifie', 'Stratifié'], ['stratifie2', 'Deuxième stratifié'], ['literie', 'Housses de literie']]) {
+      const dc = R.decorChoisi(etat, cat, cle), g = dc && R.gammesDe(cat, cle).find((x) => x.slug === etat.attributs[cle])
+      if (dc && g && !g.prix) out.push({ g: 'couleurs', libelle: `${lib} ${g.nom}`, detail: dc.nom, montant: 'inclus' })
+    }
     if (!etat.demande && pret()) {
       if (etat.montage === 'soi-meme') out.push({ g: 'montage', libelle: 'Préparation du fourgon', detail: 'Isolation, habillage, plafond, aérations, électricité : à faire de votre côté, avant de poser le kit.', montant: 'à votre charge' })
       if (etat.montage === 'conseil') out.push({ g: 'montage', libelle: 'Formule de montage', detail: 'Un conseiller vous aide à choisir.', montant: 'à définir' })

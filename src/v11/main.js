@@ -21,7 +21,7 @@ function demarrer() {
   if (!racine) return
   const catalogue = indexer(lireCatalogue(document))
   const etat0 = migrer(charger())
-  if (etat0.etape >= 2) catalogue.nuanciersEnAttente = true      // ne pas juger les décors enregistrés avant d'avoir le fichier
+  catalogue.nuanciersEnAttente = true      // ne pas juger les gammes et décors enregistrés avant d'avoir le fichier
   const app = creerApp({ document, catalogue, etat: etat0, sauver, effacer })
   surChangement((e) => app.remplacer(migrer(e)))
   // ?formule=atelier ou ?formule=kit : présélection depuis les pages Formule.
@@ -34,7 +34,6 @@ function demarrer() {
   const nuanciers = () => {
     if (nuanciersDemandes || app.etat().etape < 2) return
     nuanciersDemandes = true
-    catalogue.nuanciersEnAttente = true
     chargerNuanciers(window).then((n) => { catalogue.nuanciers = n }, (err) => console.warn('Nuanciers indisponibles :', err))
       .finally(() => { catalogue.nuanciersEnAttente = false; app.rendre() })
   }
