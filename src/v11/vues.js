@@ -12,8 +12,7 @@ import { coder } from './partage.js'
 import {
   ETAPES, GROUPES, SOUS_SECTIONS, SOUS_AUTRES, ONGLET_ID, ONGLET_DE_SECTION, CHOIX_EXCLUSIFS, PACKS,
   FORMULES, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
-  EXEMPLES, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE,
-} from './config.js'
+  EXEMPLES, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE, RECOMMANDES, COMPOSITION_KIT, INCLUS_COMMUN } from './config.js'
 
 /* ------------------------------------------------------------ outils DOM --- */
 
@@ -395,6 +394,43 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       etatChoix(c, { selectionne: etat.marque === m.slug })
       return c
     }))
+    // Tuile « Mon véhicule n'est pas dans la liste » : ouvre le formulaire du panneau (bloc hors-liste), s'il est sur la page.
+    const blocLibre = $('[data-bloc="hors-liste"]', racine)
+    if (blocLibre && liste('marques')) {
+      const t = gab('marque')
+      t.dataset.action = 'ouvrir-hors-liste'
+      texte(t, 'nom', "Mon véhicule n'est pas dans la liste"); texte(t, 'nombre', 'On étudie votre véhicule')
+      const logo = $('[data-champ="logo"]', t); if (logo) logo.textContent = '?'
+      etatChoix(t, { selectionne: !!etat.horsListe })
+      liste('marques').append(t)
+    }
+    montrer(blocLibre, !!etat.horsListe)
+    if (blocLibre && etat.horsListe) {
+      const l = etat.vehiculeLibre ?? {}
+      for (const c of $$('[data-libre]', blocLibre)) if (c.value !== (l[c.dataset.libre] ?? '')) c.value = l[c.dataset.libre] ?? ''
+      majLibre()
+    }
+    // « Pas encore de modèle » : véhicules marqués « Recommandé » dans le CMS, et demande de conseil.
+    const pasEncore = etat.situation === 'pas-encore'
+    const recos = pasEncore ? actifs.filter((x) => x.recommande && x.statut !== 'a-creer') : []
+    montrer($('[data-bloc="recommandes"]', racine), recos.length > 0)
+    if (liste('recommandes')) remplir(liste('recommandes'), recos.map((x) => {
+      const c = gab('marque')
+      c.dataset.reco = x.slug
+      texte(c, 'nom', nomVehicule(x)); texte(c, 'nombre', RECOMMANDES[x.slug] ?? kitsDe(x))
+      const visuel = $('[data-champ="logo"]', c), logo = cat.par.marques.get(x.marque)?.logo
+      if (x.photo) image(visuel, x.photo, nomVehicule(x), 'cover'); else if (logo) image(visuel, logo, nomVehicule(x), 'contain')
+      return c
+    }))
+    const conseil = $('[data-bloc="conseil"]', racine)
+    montrer(conseil, pasEncore)
+    for (const a of $$('[data-lien]', conseil ?? racine)) montrer(a, !/^#?$/.test(a.getAttribute('href') ?? ''))   // lien pas encore posé dans le Designer
+  }
+
+  /** Bouton « Demander l'étude de mon véhicule » : actif dès que la marque et le modèle sont saisis. */
+  function majLibre() {
+    const l = etat.vehiculeLibre ?? {}, b = $('[data-action="demande-sur-mesure"]', racine)
+    if (b) etatChoix(b, { bloque: !(l.marque?.trim() && l.modele?.trim()) })
   }
 
   function photoMarque(slug) {
@@ -455,6 +491,13 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     }))
     montrer(liste('exemples', gKit)?.parentElement, !!liste('exemples', gKit)?.children.length)
     montrer($('[data-action="comparer-kits"]', gKit), kitsVehicule.filter((kk) => KITS_INFO[kk.slug]).length > 1)
+    // « Ce qui est inclus dans le kit » : repliable natif, rempli pour le kit choisi.
+    const inclus = $('[data-bloc="inclus"]', gKit), compo = k && COMPOSITION_KIT[k.slug]
+    montrer(inclus, !!compo)
+    if (inclus && compo) {
+      texte(inclus, 'inclus-titre', `Ce qui est inclus dans le ${/^kit/i.test(k.nom) ? k.nom : 'Kit ' + k.nom}`)
+      remplir(liste('inclus', inclus), [...compo, ...INCLUS_COMMUN].map((t) => { const l = gab('inclus-ligne'); l.textContent = t; return l }))
+    }
     for (const t of $$('[data-titre-kits]', gKit)) t.textContent = t.dataset.titreKits.replace('{vehicule}', nomVehicule(x))
     remplir(liste('kits', gKit), x.kits.map((s) => cat.par.kits.get(s)).filter((kk) => kk && kk.statut !== 'retire').map((kk) => {
       const c = gab('kit'), mini = R.prixKitMini(etat, cat, kk.slug)
@@ -759,11 +802,23 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const type = etat.demande ?? 'devis'
     const [titre, chapo] = TEXTES.contact[type]
     texte(racine, 'titre-contact', titre); texte(racine, 'chapo-contact', chapo)
+    // « Quand pensez-vous avoir le véhicule ? » : seulement pour un devis, quand le modèle est choisi mais le véhicule pas encore là.
+    const delai = $('[data-bloc="delai"]', racine), avecDelai = type === 'devis' && etat.situation === 'je-sais-lequel'
+    montrer(delai, avecDelai)
+    const champDelai = delai && $('[data-coord="delai"]', delai)
+    if (champDelai && champDelai.options.length < 2) {      // options non posées dans le Designer : on les ajoute
+      for (const x of ['Dans le mois', "D'ici 3 mois", "D'ici 6 mois", 'Plus tard / pas encore décidé']) champDelai.add(new (champDelai.ownerDocument.defaultView.Option)(x, x))
+    }
+    if (champDelai) { if (!avecDelai) champDelai.value = ''; else if (etat.coordonnees?.delai && !champDelai.value) champDelai.value = etat.coordonnees.delai }
+    texte(racine, 'label-mot', type === 'conseil' ? 'Votre usage, votre budget, vos questions (optionnel)' : 'Quelque chose à préciser sur votre projet ? (optionnel)')
     for (const el of $$('[data-zone="contact"] [data-champ="compteur"]', racine)) montrer(el, false)
     const x = v(), l = R.longueur(etat, cat)
     const nomComplet = x ? `${nomVehicule(x)}${l && l.gabarit !== 'sans-objet' ? ' · ' + l.etiquette : ''}` : ''
     const lignes = [['Type de demande', TEXTES.demandes[type]], ['Situation', TEXTES.situations[etat.situation] ?? 'non renseignée']]
-    if (type === 'sur-mesure') lignes.push(['Véhicule', [nomMarque(etat.marque), 'modèle hors liste'].filter(Boolean).join(' · ')])
+    if (type === 'sur-mesure') {
+      const l = etat.vehiculeLibre ?? {}, libre = [l.marque, l.modele, l.annee, l.longueur].map((x) => x?.trim()).filter(Boolean)
+      lignes.push(['Véhicule', libre.length ? libre.join(' · ') + ' (hors liste)' : [nomMarque(etat.marque), 'modèle hors liste'].filter(Boolean).join(' · ')])
+    }
     if (type === 'devis' && x) lignes.push(['Véhicule', nomComplet])
     const contact = $('[data-zone="contact"]', racine)
     remplir(liste('resume-demande', contact), lignes.map(([a, b]) => ligneRecap(a, b)))
@@ -1080,6 +1135,9 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     recommencer() { if (modale('zero')) ouvrirModale('zero'); else recommencer() },
     'hors-liste'() { etat.horsListe = true; etat.demande = 'sur-mesure'; etat.etapeDemande = etat.etape; allerA(3) },
     'longueur-inconnue'() { etat.demande = 'conseil'; etat.etapeDemande = etat.etape; allerA(3) },
+    'ouvrir-hors-liste'() { etat.horsListe = !etat.horsListe; if (etat.horsListe) etat.marque = null; rendre(); if (etat.horsListe) $('[data-libre="marque"]', racine)?.focus() },
+    'demande-sur-mesure'() { etat.horsListe = true; etat.demande = 'sur-mesure'; etat.etapeDemande = etat.etape; allerA(3) },
+    'demande-conseil'() { etat.demande = 'conseil'; etat.etapeDemande = etat.etape; allerA(3) },
     recherche() { $('[data-recherche]', racine)?.focus() },
     'effacer-recherche'() { recherche = ''; const c = $('[data-recherche]', racine); if (c) c.value = ''; rendre() },
     'basculer-sous'(t) { etat.ui.sous = etat.ui.sous === t.dataset.cle ? '' : t.dataset.cle; rendre() },
@@ -1102,7 +1160,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   }
 
   const SELECTEUR = ['action', 'situation', 'marque', 'longueur', 'kit', 'finition', 'montage', 'version', 'case', 'nuance', 'decor', 'famille', 'exemple', 'autonomie', 'modele', 'vasp',
-    'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'sauver', 'option'].map((k) => `[data-${k}]`).join(',')
+    'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'sauver', 'option', 'reco'].map((k) => `[data-${k}]`).join(',')
 
   function surClic(ev) {
     if (ev.target === $('[data-zone="volet-fond"]', racine)) { voletSlug = null; rendre(); return }
@@ -1120,6 +1178,11 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (ds.sauver !== undefined) { if (ds.sauver === 'lien') copierLien(); else if (ds.sauver === 'partager') partagerConfig(); return }
     if (t.classList.contains('bloque') && ds.option === undefined) return
     if (ds.situation !== undefined) { etat.situation = ds.situation; etat.demande = null; rendre(); return }
+    if (ds.reco !== undefined) {
+      const x = cat.par.vehicules.get(ds.reco); if (!x) return
+      if (etat.marque !== x.marque) Object.assign(etat, { marque: x.marque, vehicule: null, longueur: null, kit: null, finition: null, montage: null, options: {}, versions: {}, cases: {}, packs: {} })
+      etat.horsListe = false; etat.demande = null; allerA(1); return
+    }
     if (ds.marque !== undefined) {
       if (etat.marque !== ds.marque) Object.assign(etat, { marque: ds.marque, vehicule: null, longueur: null, kit: null, finition: null, montage: null, options: {}, versions: {}, cases: {}, packs: {} })
       etat.horsListe = false; etat.demande = null; allerA(1); return
@@ -1200,6 +1263,14 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   champRecherche?.addEventListener('input', () => { recherche = champRecherche.value; appliquerRecherche() })
   champRecherche?.closest('form')?.addEventListener('submit', (ev) => { ev.preventDefault(); ev.stopPropagation() })   // pas d'envoi Webflow
   form?.addEventListener('input', surSaisie)
+  // Véhicule hors liste (étape 1.1) : saisie libre gardée dans l'état, jamais envoyée par ce formulaire.
+  const formLibre = $('[data-form="hors-liste"]', racine)
+  formLibre?.addEventListener('input', (ev) => {
+    const c = ev.target.closest?.('[data-libre]'); if (!c) return
+    etat.vehiculeLibre ??= {}; etat.vehiculeLibre[c.dataset.libre] = c.value
+    sauver(etat); majLibre()
+  })
+  formLibre?.addEventListener('submit', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (!$('[data-action="demande-sur-mesure"]', racine)?.classList.contains('bloque')) ACTIONS['demande-sur-mesure']() })
   form?.addEventListener('change', surSaisie)
   surveillerEnvoi()
 

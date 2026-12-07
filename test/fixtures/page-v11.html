@@ -3,6 +3,11 @@
   <div class="cfg_layout" data-zone="parcours">
     <div class="cfg_visuel" data-zone="visuel">
       <div class="cfg_vue" data-vue="1.1">
+        <div class="cfg_reco" data-bloc="recommandes">
+          <div class="cfg_label">Les modèles que nous recommandons</div>
+          <p class="cfg_sous">Les plus courants pour un aménagement. Prix indicatifs, vous pourrez changer de véhicule.</p>
+          <div class="cfg_grille-marques" data-liste="recommandes"></div>
+        </div>
         <div class="cfg_label">
           La marque
         </div>
@@ -116,6 +121,24 @@
               </span>
             </a>
           </div>
+        </div>
+        <div class="cfg_bloc" data-bloc="conseil">
+          <h2 class="cfg_label">Besoin d'un avis avant de choisir ?</h2>
+          <p class="cfg_sous">Un conseiller vous aide à choisir selon votre usage et votre budget.</p>
+          <div class="cfg_pile">
+            <a class="cfg_choix" data-action="demande-conseil" type="button"><span class="cfg_choix-corps"><span class="cfg_choix-titre">Être conseillé par Kapam</span></span></a>
+            <a class="cfg_choix" href="#" data-lien="vans"><span class="cfg_choix-corps"><span class="cfg_choix-titre">Voir nos vans clés en main</span></span></a>
+          </div>
+        </div>
+        <div class="cfg_bloc" data-bloc="hors-liste">
+          <h2 class="cfg_label">Votre véhicule</h2>
+          <form class="cfg_form-libre" data-form="hors-liste">
+            <input type="text" class="form_input" id="vl-marque" data-libre="marque">
+            <input type="text" class="form_input" id="vl-modele" data-libre="modele">
+            <input type="text" class="form_input" id="vl-annee" data-libre="annee">
+            <input type="text" class="form_input" id="vl-longueur" data-libre="longueur">
+          </form>
+          <a class="cfg_btn" data-action="demande-sur-mesure" type="button">Demander l'étude de mon véhicule</a>
         </div>
       </div>
       <div class="cfg_etape" data-chapo-etape="Choisissez la longueur de votre {marque}." data-titre-etape="Commençons par votre véhicule." data-etape="1.2">
@@ -245,6 +268,7 @@
               <a class="cfg_lien" data-action="comparer-kits" type="button">
                 Comparer les kits
               </a>
+              <details class="cfg_inclus" data-bloc="inclus"><summary class="cfg_inclus-titre" data-champ="inclus-titre">Ce qui est inclus dans le kit</summary><div class="cfg_liste-ok" role="list" data-liste="inclus"></div></details>
             </div>
             <div class="cfg_bloc">
               <h2 class="cfg_label">
@@ -505,8 +529,12 @@
                 </span>
               </div>
             </div>
+            <div class="form_field-wrapper" data-bloc="delai">
+              <label class="form_field-label" for="delai">Quand pensez-vous avoir le véhicule ?</label>
+              <select class="form_input" id="delai" name="Disponibilité du véhicule" data-coord="delai"><option value="">Choisir…</option><option value="Dans le mois">Dans le mois</option><option value="D'ici 3 mois">D'ici 3 mois</option></select>
+            </div>
             <div class="form_field-wrapper">
-              <label class="form_field-label">
+              <label class="form_field-label" data-champ="label-mot">
                 Quelque chose à préciser sur votre projet ? (optionnel)
               </label>
               <textarea class="form_input" id="message" data-coord="mot">
@@ -855,6 +883,7 @@
   </div>
 </main>
 <div class="hide" aria-hidden="true" data-gabarits="v11">
+  <div class="cfg_liste-ok-ligne" role="listitem" data-gabarit="inclus-ligne">Élément inclus</div>
   <a class="cfg_carte" aria-pressed="false" data-gabarit="marque" type="button">
     <span class="cfg_carte-visuel" data-champ="logo">
     </span>

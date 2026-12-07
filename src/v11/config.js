@@ -101,6 +101,14 @@ export const KITS_INFO = {
   madel: { salon: 'En L, table ovale à pied pivotant', couchage: 'Lit en L, 71/135 × 183 cm', cuisine: 'Grand plan de travail, 3 placards', rangement: 'Console frigo avec trappe à ski, 2 caissons sous les assises' },
   combi: { salon: 'En U, avec table', couchage: 'Lit 2 places', cuisine: 'Îlot avec capot, derrière le siège passager', rangement: 'Colonne arrière, îlot' },
 }
+/** « Ce qui est inclus dans le kit » : composition par slug de kit (fiches de la boutique, export du 24/11), puis lignes communes à tous les kits. */
+export const COMPOSITION_KIT = {
+  travel: ['Salon en U, table amovible qui sert de support au lit', 'Lit 125 × 185 cm', 'Cuisine : 4 placards avec étagères', 'Double colonne arrière : 4 placards, emplacements frigo et WC', '3 caissons sous les assises', 'Profils de protection aux angles'],
+  mado: ['Banquette à rangements traversants, convertible en lit 2 places', 'Table à manger sur rail', 'Cuisine discrète sous capot', 'Meuble Mado avec rangements', 'Couloir qui traverse le véhicule', 'Profils de protection aux angles', 'Bois français certifié PEFC'],
+  madel: ['Salon en L, table ovale à pied pivotant', 'Lit en L, 71/135 × 183 cm', 'Cuisine : grand plan de travail, 3 placards', 'Console frigo : placards haut et bas, trappe à ski, tablette coulissante', '2 caissons sous les assises', 'Profils de protection aux angles'],
+  combi: ['Salon en U avec table, convertible en lit 2 places', 'Îlot de rangement avec capot, derrière le siège passager', 'Colonne de rangement arrière', 'Bois français certifié PEFC'],
+}
+export const INCLUS_COMMUN = ['Literie complète : mousses et housses en coton, coloris au choix', 'Fermetures des placards à bouton-poussoir', 'Mobilier livré en modules à assembler']
 export const LIGNES_COMPARATIF = [['Salon', 'salon'], ['Couchage', 'couchage'], ['Cuisine', 'cuisine'], ['Rangements', 'rangement']]
 
 /** « Souvent ajouté avec ce kit » (proposé dans le prototype le 24/11, à valider par Willy), par slug de kit. */
@@ -130,3 +138,11 @@ export const LIB_MONTAGE = { 'soi-meme': 'En kit, monté par vous', atelier: "Po
 
 /** Recherche : mots du client → mots du catalogue. */
 export const SYNONYMES = { douche: 'douchette', frigo: 'frigo refrigerateur', toilette: 'wc toilette', toilettes: 'wc toilette', solaire: 'solaire panneau', usb: 'usb prise' }
+
+/** « Pas encore de modèle » (1.1) : phrase affichée sous un véhicule marqué « Recommandé » dans le CMS, par slug de véhicule.
+ *  Textes du prototype du 24/11, à valider par Willy. Sans phrase, la carte affiche les kits compatibles. */
+export const RECOMMANDES = {
+  'renault-trafic-3-2014': 'Le plus aménagé chez Kapam : tous les kits, court ou long.',
+  'peugeot-expert-post-2016': 'Compact et polyvalent, avec ses jumeaux Jumpy, Proace, Vivaro.',
+  'volkswagen-t5-t6-t6-1': 'Le van de référence, très recherché à la revente.',
+}

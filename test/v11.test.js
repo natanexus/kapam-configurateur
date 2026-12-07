@@ -147,6 +147,59 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(app.etat().options[b]).toBe(true)
   })
 
+  it('1.1 : « pas encore de modèle » (recommandés du CMS, conseil) et véhicule hors liste (saisie libre → demande sur-mesure)', () => {
+    const bloc = (n) => $(`[data-bloc="${n}"]`)
+    expect(bloc('recommandes').classList.contains('masque')).toBe(true)
+    expect(bloc('conseil').classList.contains('masque')).toBe(true)
+    expect(bloc('hors-liste').classList.contains('masque')).toBe(true)
+    $('[data-situation="pas-encore"]').click()
+    const recos = cat.vehicules.filter((x) => x.recommande && x.statut !== 'retire' && x.statut !== 'a-creer')
+    expect($$('[data-reco]').length).toBe(recos.length)
+    expect(bloc('recommandes').classList.contains('masque')).toBe(recos.length === 0)
+    expect(bloc('conseil').classList.contains('masque')).toBe(false)
+    expect($('[data-lien="vans"]').classList.contains('masque')).toBe(true)      // lien pas encore posé
+    if (recos.length) { $$('[data-reco]')[0].click(); expect(app.etat().marque).toBe(recos[0].marque); expect(app.etat().etape).toBe(1); app.allerA(0) }
+    // hors liste
+    $('[data-action="ouvrir-hors-liste"]').click()
+    expect(bloc('hors-liste').classList.contains('masque')).toBe(false)
+    const bouton = $('[data-action="demande-sur-mesure"]')
+    expect(bouton.classList.contains('bloque')).toBe(true)
+    for (const [cle, valeur] of [['marque', 'Iveco'], ['modele', 'Daily'], ['annee', '2019']]) {
+      const c = $(`[data-libre="${cle}"]`); c.value = valeur; c.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    expect(app.etat().vehiculeLibre).toMatchObject({ marque: 'Iveco', modele: 'Daily', annee: '2019' })
+    expect(bouton.classList.contains('bloque')).toBe(false)
+    bouton.click()
+    expect(app.etat().etape).toBe(3)
+    expect(app.etat().demande).toBe('sur-mesure')
+    expect($('[data-zone="contact"]').textContent).toContain('Iveco · Daily · 2019 (hors liste)')
+    expect($('[data-bloc="delai"]').classList.contains('masque')).toBe(true)
+    // demande de conseil : libellé du message adapté
+    app.allerA(0); $('[data-situation="pas-encore"]').click(); $('[data-action="demande-conseil"]').click()
+    expect(app.etat().demande).toBe('conseil')
+    expect($('[data-champ="label-mot"]').textContent).toContain('Votre usage')
+  })
+
+  it('kit : « Ce qui est inclus dans le kit » suit le kit choisi', () => {
+    const bloc = () => $('[data-bloc="inclus"]')
+    kitEtFinition()
+    const k = cat.par.kits.get(app.etat().kit)
+    expect(bloc().classList.contains('masque')).toBe(false)
+    expect(bloc().querySelector('summary').textContent).toContain(k.nom)
+    expect(bloc().querySelectorAll('[data-liste="inclus"] > *').length).toBeGreaterThan(3)
+    expect(bloc().textContent).toContain('Mobilier livré en modules à assembler')
+  })
+
+  it('3.1 : « Quand pensez-vous avoir le véhicule » seulement pour un devis, modèle choisi mais véhicule pas encore là', () => {
+    kitEtFinition()
+    app.modifier((e) => { e.montage = 'soi-meme'; e.situation = 'je-sais-lequel' })
+    app.allerA(3)
+    expect($('[data-bloc="delai"]').classList.contains('masque')).toBe(false)
+    expect($('[data-champ="label-mot"]').textContent).toContain('Quelque chose à préciser')
+    app.modifier((e) => { e.situation = 'je-lai-deja' })
+    expect($('[data-bloc="delai"]').classList.contains('masque')).toBe(true)
+  })
+
   it('nuanciers : gammes et décors lus dans les listes CMS (ordre, statut Retiré, couleur du fichier en complément)', () => {
     const d = document.implementation.createHTMLDocument('')
     const decor = (slug, gamme, ordre, famille, statut = 'Validé') => `<div data-item="decors" data-slug="${slug}" data-nom="Décor ${slug}" data-reference="${slug.toUpperCase()}" data-gamme="${gamme}" data-famille="${famille}" data-cle-3d="${slug.toUpperCase()}" data-ordre="${ordre}" data-statut="${statut}"><img data-champ="visuel" src="https://exemple.test/${slug}.jpg"><div data-champ="couleur"></div></div>`
