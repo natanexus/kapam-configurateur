@@ -11,7 +11,7 @@ import { slugifier } from '../catalogue.js'
 import {
   ETAPES, GROUPES, SOUS_SECTIONS, SOUS_AUTRES, ONGLET_ID, ONGLET_DE_SECTION, CHOIX_EXCLUSIFS, PACKS,
   FORMULES, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
-  EXEMPLES, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT,
+  EXEMPLES, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE,
 } from './config.js'
 
 /* ------------------------------------------------------------ outils DOM --- */
@@ -506,7 +506,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       const photo = $('[data-champ="photo"]', c); image(photo, o.visuel, '')
       return c
     }))
-    montrer($('[data-zone="assistant"]', racine), false)     // assistant d'autonomie : idem
+    rendreAssistant(ok)
 
     /* 6 · Montage */
     remplir(liste('formules'), ok ? blocMontage() : [])
@@ -819,6 +819,58 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     minuterieToast = setTimeout(() => t.classList.remove('ouvert'), annuler ? 6000 : 3200)
   }
 
+  /* ------------------------------------------------- assistant d'autonomie --- */
+
+  let gabConseil = null      // ce gabarit vit dans la liste qu'il remplit : on le met de côté avant de la vider
+  /** Équipements conseillés pour une durée : option disponible, version conseillée si elle existe au catalogue. */
+  function conseilsAutonomie(choix) {
+    return choix.options.map((c) => {
+      const o = optionParNom(c.nom); if (!o || !publiable(o) || dispo(o).etat !== 'ok') return null
+      const version = c.version ? cat.variantes.find((x) => x.option === o.slug && x.type === 'choix' && slugifier(x.nom) === c.version) ?? null : null
+      const deja = !!etat.options[o.slug] && (!version || etat.versions[o.slug] === version.slug)
+      return { o, version, deja }
+    }).filter(Boolean)
+  }
+  function rendreAssistant(ok) {
+    const z = $('[data-zone="assistant"]', racine); if (!z) return
+    gabConseil ??= $('[data-gabarit="conseil"]', z)?.cloneNode(true) ?? null
+    const choix = AUTONOMIE.find((x) => x.id === etat.ui.autonomie) ?? null
+    const conseils = ok && choix ? conseilsAutonomie(choix) : []
+    const possibles = ok && AUTONOMIE.some((x) => conseilsAutonomie(x).length)
+    montrer(z, !!possibles)
+    if (!possibles) return
+    remplir(liste('autonomie', z), AUTONOMIE.map((x) => {
+      const b = gab('segment')
+      b.dataset.autonomie = x.id
+      texte(b, 'libelle', x.titre); texte(b, 'ecart', x.sous)
+      etatChoix(b, { selectionne: choix?.id === x.id })
+      return b
+    }))
+    const l = liste('conseils', z)
+    remplir(l, gabConseil ? conseils.map((c) => {
+      const li = gabConseil.cloneNode(true)
+      li.removeAttribute('data-gabarit')
+      li.textContent = c.o.nom + (c.version ? ` · ${c.version.nom}` : '')
+      li.classList.toggle('inclus', c.deja)
+      return li
+    }) : [])
+    montrer(l, conseils.length > 0)
+    const manquants = conseils.filter((c) => !c.deja)
+    const btn = $('[data-action="assistant-ajouter"]', z)
+    if (btn) { btn.textContent = manquants.length > 1 ? `Ajouter ces ${manquants.length} équipements` : 'Ajouter cet équipement'; montrer(btn, manquants.length > 0) }
+    montrer($('[data-assistant="complet"]', z), !!choix && conseils.length > 0 && !manquants.length)
+  }
+  function ajouterAssistant() {
+    const choix = AUTONOMIE.find((x) => x.id === etat.ui.autonomie); if (!choix) return
+    const avant = structuredClone(etat)
+    for (const c of conseilsAutonomie(choix)) {
+      if (!etat.options[c.o.slug]) cocher(c.o.slug)
+      if (c.version) etat.versions[c.o.slug] = c.version.slug
+    }
+    rendre()
+    toast(`Équipements « ${choix.titre} » ajoutés.`, () => { etat = avant; rendre() })
+  }
+
   /* ------------------------------------------ exemples et comparatif des kits --- */
 
   const optionParNom = (n) => cat.options.find((o) => cle(o) === n) ?? null
@@ -997,6 +1049,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     },
     detail() { ouvrirModale('devis') },
     'comparer-kits'() { ouvrirComparatif() },
+    'assistant-ajouter'() { ajouterAssistant() },
     'choisir-kit'(t) {
       const s = t.dataset.kitChoix
       if (s && etat.kit !== s) { etat.kit = s; etat.options = {}; etat.versions = {}; etat.cases = {}; etat.packs = {} }
@@ -1026,7 +1079,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     'fermer-bulle'(t) { t.closest('[data-zone="bulle"]')?.classList.remove('ouvert') },
   }
 
-  const SELECTEUR = ['action', 'situation', 'marque', 'longueur', 'kit', 'finition', 'montage', 'version', 'case', 'nuance', 'decor', 'famille', 'exemple', 'modele', 'vasp',
+  const SELECTEUR = ['action', 'situation', 'marque', 'longueur', 'kit', 'finition', 'montage', 'version', 'case', 'nuance', 'decor', 'famille', 'exemple', 'autonomie', 'modele', 'vasp',
     'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'option'].map((k) => `[data-${k}]`).join(',')
 
   function surClic(ev) {
@@ -1058,6 +1111,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       rendre(); return
     }
     if (ds.exemple !== undefined) { appliquerExemple(ds.exemple); return }
+    if (ds.autonomie !== undefined) { etat.ui.autonomie = etat.ui.autonomie === ds.autonomie ? null : ds.autonomie; rendre(); return }
     if (ds.finition !== undefined) { etat.finition = ds.finition; rendre(); return }
     if (ds.montageAlerte !== undefined) {
       const m = t.closest('dialog'); fermerModale(m)

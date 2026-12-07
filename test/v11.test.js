@@ -204,6 +204,25 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     }
   })
 
+  it('assistant d’autonomie : durée, équipements conseillés, ajout puis annulation', () => {
+    kitEtFinition()
+    clic('[data-onglet="autonomie"]')
+    const z = $('[data-zone="assistant"]')
+    if (!visible(z)) return                                        // aucun équipement conseillé dans cet extrait de catalogue
+    expect($$('[data-zone="assistant"] [data-autonomie]').length).toBe(3)
+    clic('[data-zone="assistant"] [data-autonomie="moyen"]')
+    expect(app.etat().ui.autonomie).toBe('moyen')
+    const n = $$('[data-liste="conseils"] li').length
+    expect(n).toBeGreaterThan(0)
+    const avant = Object.keys(app.etat().options).length
+    clic('[data-action="assistant-ajouter"]')
+    expect(Object.keys(app.etat().options).length).toBeGreaterThan(avant)
+    expect(visible($('[data-assistant="complet"]'))).toBe(true)
+    expect($$('[data-liste="conseils"] li').length).toBe(n)       // le gabarit survit aux rendus
+    $('[data-toast="action"]').click()
+    expect(Object.keys(app.etat().options).length).toBe(avant)
+  })
+
   it('aucun mot interdit dans les textes rendus', () => {
     kitEtFinition()
     clic('[data-montage="atelier"]')

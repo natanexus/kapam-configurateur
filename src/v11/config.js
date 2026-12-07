@@ -111,6 +111,14 @@ export const SUGGESTIONS_KIT = {
   combi: s(['Tablette cuisine', 'Pack Éclairage LED', 'Kit rideaux isolants']),
 }
 
+/** Assistant d'autonomie (recommandations du prototype du 24/11, à valider par Willy). [nom de l'option, version conseillée]. */
+const a = (l) => l.map(([nom, version]) => ({ nom: slugifier(nom), version: version ? slugifier(version) : null, libVersion: version ?? null }))
+export const AUTONOMIE = [
+  { id: 'court', titre: 'Week-end', sous: '1 à 2 jours', options: a([['Pack Lithium 100Ah BT', 'Pack 30 A'], ['Pack Éclairage LED'], ['Prise USB + Voltmètre']]) },
+  { id: 'moyen', titre: 'Quelques jours', sous: '3 à 5 jours', options: a([['Pack Lithium 100Ah BT', 'Pack 30 A'], ['Pack Solaire souple 210W'], ['Pack Convertisseur 12v→220v', '300 W pur sinus'], ['Pack Éclairage LED'], ['Prise USB + Voltmètre']]) },
+  { id: 'long', titre: 'Longue durée', sous: '7 jours et plus', options: a([['Pack Lithium 100Ah BT', 'Pack ultra rapide 60 A'], ['Pack Solaire souple 210W'], ['Pack Convertisseur 12v→220v', '700 W pur sinus'], ['Pack Éclairage LED'], ['Prise USB + Voltmètre'], ['Water Pack cuisine 20L']]) },
+]
+
 /** Les trois formules de montage. */
 export const FORMULES = [
   { id: 'soi-meme', nom: 'En kit, je monte moi-même', sous: 'Kapam vous livre le kit prêt à poser, avec la notice.', prep: 'Préparation du fourgon à votre charge : isolation, habillage, plafond, aérations, électricité.' },
