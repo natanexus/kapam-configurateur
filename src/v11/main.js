@@ -3,6 +3,7 @@ import { lireCatalogue } from '../lecture-cms.js'
 import { indexer } from '../catalogue.js'
 import { charger, sauver, effacer, surChangement } from '../etat.js'
 import { creerApp } from './vues.js'
+import { brancherScene3d } from './scene3d.js'
 
 export * from '../regles.js'
 export { indexer, lireCatalogue, creerApp }
@@ -25,7 +26,8 @@ function demarrer() {
   if (formule === 'atelier' || formule === 'kit') app.modifier((e) => { e.montage = formule === 'atelier' ? 'atelier' : 'soi-meme' })
   else app.rendre()
   document.documentElement.classList.add('config-prete')
-  window.kapamConfigurateur = { app, catalogue }
+  const scene3d = brancherScene3d({ document, racine, catalogue, app })
+  window.kapamConfigurateur = { app, catalogue, scene3d }
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer)

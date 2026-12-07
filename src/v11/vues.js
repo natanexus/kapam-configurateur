@@ -1004,5 +1004,6 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     modifier(fn) { fn(etat); rendre() },
     allerA,
     ouvrirGroupe,
+    basculerOption,
   }
 }

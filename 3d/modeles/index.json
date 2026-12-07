@@ -1,0 +1,136 @@
+{
+ "_lisez_moi": "Modèles 3D du configurateur : un par kit et par longueur (fichiers SketchUp de Willy du 02-03/11/2026), plus une version par kit en finition Triply (fichiers de Clément du 18/11/2026, sans joints, angles à 45°, chargée quand la finition Triply est choisie ; pas encore de Mado L2 en Triply). Boutons de porte (push-lock et rosace) remis le 18/11. Chaque modèle : <id>.glb.b64.txt (GLB en base64, à décoder en <id>.glb sur le site) et <id>.json (contrat). Vide-poche (24/11) : mode du Combi, le capot de l'îlot se soulève. Madel en apéro : la tablette coulissante sort par l'arrière. Travel : petit coussin élargi.",
+ "modeles": [
+  {
+   "id": "travel_l1",
+   "titre": "Travel L1",
+   "kit": "Travel",
+   "longueur": "L1",
+   "modes": [
+    "jour",
+    "nuit"
+   ]
+  },
+  {
+   "id": "travel_l2",
+   "titre": "Travel L2",
+   "kit": "Travel",
+   "longueur": "L2",
+   "modes": [
+    "jour",
+    "nuit"
+   ]
+  },
+  {
+   "id": "mado_l1",
+   "titre": "Mado L1",
+   "kit": "Mado",
+   "longueur": "L1",
+   "modes": [
+    "jour",
+    "repas",
+    "nuit"
+   ]
+  },
+  {
+   "id": "mado_l2",
+   "titre": "Mado L2",
+   "kit": "Mado",
+   "longueur": "L2",
+   "modes": [
+    "jour",
+    "nuit"
+   ]
+  },
+  {
+   "id": "madel_l1",
+   "titre": "Madel L1",
+   "kit": "Madel",
+   "longueur": "L1",
+   "modes": [
+    "jour",
+    "apero",
+    "nuit"
+   ]
+  },
+  {
+   "id": "madel_l2",
+   "titre": "Madel L2",
+   "kit": "Madel",
+   "longueur": "L2",
+   "modes": [
+    "jour",
+    "apero",
+    "nuit"
+   ]
+  },
+  {
+   "id": "t2",
+   "titre": "Combi T2",
+   "kit": "Combi",
+   "longueur": "—",
+   "modes": [
+    "jour",
+    "videpoche",
+    "nuit"
+   ]
+  },
+  {
+   "id": "t3",
+   "titre": "Combi T3",
+   "kit": "Combi",
+   "longueur": "—",
+   "modes": [
+    "jour",
+    "videpoche",
+    "nuit"
+   ]
+  },
+  {
+   "id": "travel_l1_triply",
+   "titre": "Travel L1 · Triply",
+   "kit": "Travel",
+   "longueur": "L1",
+   "modes": [
+    "jour",
+    "nuit"
+   ],
+   "finition": "Triply"
+  },
+  {
+   "id": "travel_l2_triply",
+   "titre": "Travel L2 · Triply",
+   "kit": "Travel",
+   "longueur": "L2",
+   "modes": [
+    "jour",
+    "nuit"
+   ],
+   "finition": "Triply"
+  },
+  {
+   "id": "t2_triply",
+   "titre": "Combi T2 · Triply",
+   "kit": "Combi",
+   "longueur": "—",
+   "modes": [
+    "jour",
+    "videpoche",
+    "nuit"
+   ],
+   "finition": "Triply"
+  },
+  {
+   "id": "t3_triply",
+   "titre": "Combi T3 · Triply",
+   "kit": "Combi",
+   "longueur": "—",
+   "modes": [
+    "jour",
+    "videpoche",
+    "nuit"
+   ],
+   "finition": "Triply"
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+{
+ "chene": {
+  "sx": 0.4,
+  "sy": 0.4,
+  "moy": 0.6117,
+  "img": "tex/chene.jpg",
+  "nrm": "tex/chene_n.jpg"
+ },
+ "merisier": {
+  "sx": 0.8,
+  "sy": 0.4,
+  "moy": 0.6132,
+  "img": "tex/merisier.jpg",
+  "nrm": "tex/merisier_n.jpg"
+ },
+ "okoume": {
+  "sx": 0.6,
+  "sy": 0.6,
+  "moy": 0.6099,
+  "img": "tex/okoume.jpg",
+  "nrm": "tex/okoume_n.jpg"
+ },
+ "natte": {
+  "sx": 0.3,
+  "sy": 0.3,
+  "moy": 0.6129,
+  "img": "tex/natte.jpg",
+  "nrm": "tex/natte_n.jpg"
+ },
+ "feutre": {
+  "sx": 0.4,
+  "sy": 0.4,
+  "moy": 0.6065,
+  "img": "tex/feutre.jpg",
+  "nrm": "tex/feutre_n.jpg"
+ },
+ "parquet_clair": {
+  "sx": 1.9,
+  "sy": 1.9,
+  "moy": null,
+  "img": "tex/parquet_clair.jpg",
+  "nrm": "tex/parquet_clair_n.jpg"
+ },
+ "parquet_fonce": {
+  "sx": 1.9,
+  "sy": 1.9,
+  "moy": null,
+  "img": "tex/parquet_fonce.jpg",
+  "nrm": "tex/parquet_fonce_n.jpg"
+ },
+ "triply": {
+  "sx": 0.5,
+  "sy": 0.5,
+  "moy": null,
+  "img": "tex/triply.jpg",
+  "nrm": "tex/triply_n.jpg"
+ },
+ "royal_oak": {
+  "sx": 0.9,
+  "sy": 1.3,
+  "moy": null,
+  "img": "tex/royal_oak.jpg",
+  "nrm": "tex/royal_oak_n.jpg",
+  "rgh": "tex/royal_oak_r.jpg"
+ },
+ "cotele": {
+  "sx": 0.1,
+  "sy": 0.1,
+  "moy": 0.6056,
+  "img": "tex/cotele.jpg",
+  "nrm": "tex/cotele_n.jpg"
+ },
+ "superpan": {
+  "sx": 0.1372,
+  "sy": 0.132,
+  "moy": null,
+  "img": "tex/superpan.jpg",
+  "nrm": "tex/superpan_n.jpg"
+ },
+ "agglo": {
+  "sx": 0.06,
+  "sy": 0.06,
+  "moy": null,
+  "img": "tex/agglo.jpg",
+  "nrm": "tex/agglo_n.jpg"
+ }
+}
