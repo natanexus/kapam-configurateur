@@ -77,7 +77,7 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(visible($('[data-groupe="accessoires"] > [data-corps]'))).toBe(true)
     expect(visible($('[data-groupe="kit"] > [data-corps]'))).toBe(false)
     expect($$('[data-groupe="accessoires"] [data-sous]').length).toBeGreaterThan(0)
-    const ligne = $$('[data-groupe="accessoires"] [data-option]').find((l) => visible(l) && !l.classList.contains('bloque') && !l.classList.contains('inclus'))
+    const ligne = $$('[data-groupe="accessoires"] [data-liste="sous-groupes"] [data-option]').find((l) => visible(l) && !l.classList.contains('bloque') && !l.classList.contains('inclus'))
     expect(ligne).toBeTruthy()
     const slug = ligne.dataset.option
     ligne.querySelector('[data-champ="titre"]').click()
@@ -168,6 +168,40 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
       expect(app.etat().attributs.stratifie_decor).toBe('')
       expect(R.devis(app.etat(), cat).total).toBe(avant)
     } finally { cat.nuanciers = undefined }
+  })
+
+  it('exemples, comparatif des kits et suggestions', () => {
+    jusquA21()
+    const cartes = $$('[data-liste="exemples"] [data-exemple]')
+    expect(cartes.length).toBe(3)
+    expect(app.etat().kit ?? null).toBe(null)                      // l'aperçu ne touche pas à la configuration
+    cartes[0].click()
+    const e = app.etat()
+    expect(e.kit).toBeTruthy()
+    expect(e.finition).toBeTruthy()
+    expect($('[data-zone="toast"]').classList.contains('ouvert')).toBe(true)
+    expect(visible($('[data-toast="action"]'))).toBe(true)
+    $('[data-toast="action"]').click()                             // Annuler
+    expect(app.etat().kit ?? null).toBe(null)
+
+    kitEtFinition()
+    const lien = $('[data-action="comparer-kits"]')
+    if (visible(lien)) {
+      lien.click()
+      const boutons = $$('[data-modale="comparatif"] [data-kit-choix]')
+      expect(boutons.length).toBeGreaterThan(1)
+      const autre = boutons.find((b) => b.dataset.kitChoix !== app.etat().kit)
+      autre.click()
+      expect(app.etat().kit).toBe(autre.dataset.kitChoix)
+    }
+    const sugg = $$('[data-liste="suggestions"] [data-option]')
+    for (const c of sugg) expect(app.etat().options[c.dataset.option]).toBeFalsy()
+    if (sugg.length && app.etat().finition) {
+      const slug = sugg[0].dataset.option
+      sugg[0].click()
+      expect(app.etat().options[slug]).toBe(true)
+      expect($$('[data-liste="suggestions"] [data-option]').some((c) => c.dataset.option === slug)).toBe(false)
+    }
   })
 
   it('aucun mot interdit dans les textes rendus', () => {

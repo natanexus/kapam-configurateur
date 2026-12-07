@@ -79,6 +79,38 @@ export const PACKS = [
   { id: 'eau', titre: 'Eau', sous: 'a:eau', accroche: "L'évier, son robinet et la réserve d'eau.", noms: s(['Évier bol rond + bonde', 'Robinet contacteur 12v', 'Water Pack cuisine 20L']) },
 ]
 
+/** Exemples de configuration (proposés dans le prototype le 24/11, à valider par Willy). Kits par ordre de préférence. */
+export const EXEMPLES = [
+  { id: 'weekend', titre: 'Week-end', sous: "L'essentiel pour partir", kits: ['travel', 'mado', 'madel', 'combi'], finition: 'soft',
+    noms: s(['Pack Éclairage LED', 'Prise USB + Voltmètre', 'Kit rideaux isolants']) },
+  { id: 'famille', titre: 'Famille', sous: 'Plus de couchage et de rangement', kits: ['travel', 'madel', 'mado', 'combi'], finition: 'best',
+    noms: s(["Lit d'appoint enfant", 'Rallonge de lit 30×60', 'Meuble haut 2 placards', 'Mousses haute densité (surclassement)', 'WC Chimique']) },
+  { id: 'autonome', titre: 'Autonome', sous: 'Énergie, eau et froid à bord', kits: ['madel', 'mado', 'travel', 'combi'], finition: 'soft',
+    noms: s(['Pack Lithium 100Ah BT', 'Pack Solaire souple 210W', 'Pack Convertisseur 12v→220v', 'Frigo Vitrifrigo c51i', 'Water Pack cuisine 20L', 'Pack douchette 40L', 'Pack Éclairage LED']) },
+]
+export const ICONES_EXEMPLES = {
+  weekend: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
+  famille: '<circle cx="9" cy="8" r="3"/><path d="M3.5 20c0-3 2.5-5.5 5.5-5.5s5.5 2.5 5.5 5.5"/><circle cx="17" cy="9.5" r="2.3"/><path d="M16.3 14.6c2.5.3 4.4 2.5 4.4 5.1"/>',
+  autonome: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>',
+}
+
+/** Comparatif des kits : fiches de la boutique Kapam (export du 24/11), par slug de kit. */
+export const KITS_INFO = {
+  travel: { salon: 'En U, table sur pied amovible', couchage: 'Lit 125 × 185 cm', cuisine: '4 placards', rangement: 'Double colonne arrière, 3 caissons sous les assises' },
+  mado: { salon: 'Banquette, table sur rail', couchage: 'Lit 2 places', cuisine: 'Discrète, sous capot', rangement: 'Meuble Mado, banquette à rangements traversants' },
+  madel: { salon: 'En L, table ovale à pied pivotant', couchage: 'Lit en L, 71/135 × 183 cm', cuisine: 'Grand plan de travail, 3 placards', rangement: 'Console frigo avec trappe à ski, 2 caissons sous les assises' },
+  combi: { salon: 'En U, avec table', couchage: 'Lit 2 places', cuisine: 'Îlot avec capot, derrière le siège passager', rangement: 'Colonne arrière, îlot' },
+}
+export const LIGNES_COMPARATIF = [['Salon', 'salon'], ['Couchage', 'couchage'], ['Cuisine', 'cuisine'], ['Rangements', 'rangement']]
+
+/** « Souvent ajouté avec ce kit » (proposé dans le prototype le 24/11, à valider par Willy), par slug de kit. */
+export const SUGGESTIONS_KIT = {
+  travel: s(['Rallonge de lit 30×60', 'Meuble haut 2 placards', 'Mousses haute densité (surclassement)']),
+  mado: s(['Tablette cuisine MADO', 'Grand support élastique (cuisine Mado)', 'Plaque induction 1 foyer']),
+  madel: s(['Tablette console frigo', 'Frigo Vitrifrigo c51i', 'Meuble haut 2 placards']),
+  combi: s(['Tablette cuisine', 'Pack Éclairage LED', 'Kit rideaux isolants']),
+}
+
 /** Les trois formules de montage. */
 export const FORMULES = [
   { id: 'soi-meme', nom: 'En kit, je monte moi-même', sous: 'Kapam vous livre le kit prêt à poser, avec la notice.', prep: 'Préparation du fourgon à votre charge : isolation, habillage, plafond, aérations, électricité.' },

@@ -11,6 +11,7 @@ import { slugifier } from '../catalogue.js'
 import {
   ETAPES, GROUPES, SOUS_SECTIONS, SOUS_AUTRES, ONGLET_ID, ONGLET_DE_SECTION, CHOIX_EXCLUSIFS, PACKS,
   FORMULES, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
+  EXEMPLES, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT,
 } from './config.js'
 
 /* ------------------------------------------------------------ outils DOM --- */
@@ -438,8 +439,20 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
     /* 1 · Kit et finition */
     const gKit = $('[data-groupe="kit"]', racine)
-    montrer(liste('exemples', gKit)?.parentElement, false)            // exemples : en attente des compositions validées
-    montrer($('[data-action="comparer-kits"]', gKit), false)          // comparatif : en attente des fiches de kits
+    const kitsVehicule = x.kits.map((s) => cat.par.kits.get(s)).filter((kk) => kk && kk.statut !== 'retire')
+    remplir(liste('exemples', gKit), EXEMPLES.map((ex) => {
+      const c = gab('exemple'), a = apercuExemple(ex, x)
+      if (!a.kit) return null
+      c.dataset.exemple = ex.id; c.title = ex.sous
+      const ico = $('[data-champ="icone"]', c)
+      if (ico) ico.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES_EXEMPLES[ex.id] ?? ''}</svg>`
+      texte(c, 'titre', ex.titre)
+      texte(c, 'detail', `${R.nomKit(cat.par.kits.get(a.kit), etat, cat)} + ${pluriel(a.n, 'option')}`)
+      texte(c, 'prix', a.incomplet || !R.num(a.total) ? TEXTES.prixACompleter : euros(Math.round(a.total)))
+      return c
+    }))
+    montrer(liste('exemples', gKit)?.parentElement, !!liste('exemples', gKit)?.children.length)
+    montrer($('[data-action="comparer-kits"]', gKit), kitsVehicule.filter((kk) => KITS_INFO[kk.slug]).length > 1)
     for (const t of $$('[data-titre-kits]', gKit)) t.textContent = t.dataset.titreKits.replace('{vehicule}', nomVehicule(x))
     remplir(liste('kits', gKit), x.kits.map((s) => cat.par.kits.get(s)).filter((kk) => kk && kk.statut !== 'retire').map((kk) => {
       const c = gab('kit'), mini = R.prixKitMini(etat, cat, kk.slug)
@@ -482,7 +495,17 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       const sec = $(`[data-groupe="${g}"]`, racine)
       remplir(liste('sous-groupes', sec), sousSections(g, items[g]))
     }
-    montrer($('[data-bloc="suggestions"]', racine), false)   // suggestions : en attente des associations validées
+    const sugg = ok ? (SUGGESTIONS_KIT[k.slug] ?? []).map(optionParNom).filter((o) => o && publiable(o) && !etat.options[o.slug])
+      .map((o) => ({ o, d: dispo(o) })).filter((y) => y.d.etat === 'ok') : []
+    montrer($('[data-bloc="suggestions"]', racine), sugg.length > 0)
+    for (const t of $$('[data-titre-suggestions]', racine)) t.textContent = ok ? t.dataset.titreSuggestions.replace('{kit}', R.nomKit(k, etat, cat)) : ''
+    remplir(liste('suggestions'), sugg.map(({ o, d: dd }) => {
+      const c = gab('suggestion')
+      c.dataset.option = o.slug
+      texte(c, 'nom', o.nom); texte(c, 'prix', prixLigne(o, dd))
+      const photo = $('[data-champ="photo"]', c); image(photo, o.visuel, '')
+      return c
+    }))
     montrer($('[data-zone="assistant"]', racine), false)     // assistant d'autonomie : idem
 
     /* 6 · Montage */
@@ -785,13 +808,70 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     }
   }
 
-  function toast(message) {
+  function toast(message, annuler) {
     const t = $('[data-zone="toast"]', racine); if (!t) return
     const tx = $('[data-toast="texte"]', t); if (tx) tx.textContent = message
-    montrer($('[data-toast="action"]', t), false)
+    const act = $('[data-toast="action"]', t)
+    montrer(act, !!annuler)
+    if (act) act.onclick = annuler ? (ev) => { ev.preventDefault(); t.classList.remove('ouvert'); annuler() } : null
     t.classList.add('ouvert')
     clearTimeout(minuterieToast)
-    minuterieToast = setTimeout(() => t.classList.remove('ouvert'), 3200)
+    minuterieToast = setTimeout(() => t.classList.remove('ouvert'), annuler ? 6000 : 3200)
+  }
+
+  /* ------------------------------------------ exemples et comparatif des kits --- */
+
+  const optionParNom = (n) => cat.options.find((o) => cle(o) === n) ?? null
+  /** Pose un exemple dans l'état : kit proposé pour ce véhicule, finition, options disponibles. */
+  function poserExemple(ex, x) {
+    const kit = ex.kits.find((s) => x.kits.includes(s)) ?? x.kits[0]
+    if (!kit) return { kit: null, n: 0 }
+    etat.kit = kit; etat.options = {}; etat.versions = {}; etat.cases = {}; etat.packs = {}
+    const propose = (f) => cat.par.finitions.has(f) && R.prixKit(etat, cat, kit, f).dispo
+    etat.finition = propose(ex.finition) ? ex.finition : ['soft', 'best', 'triply'].find(propose) ?? null
+    let n = 0
+    for (const nm of ex.noms) { const o = optionParNom(nm); if (o && publiable(o) && dispo(o).etat === 'ok') { cocher(o.slug); n++ } }
+    return { kit, n }
+  }
+  /** Aperçu d'un exemple sur sa carte : kit, nombre d'options et total, sans toucher à la configuration. */
+  function apercuExemple(ex, x) {
+    const avant = etat
+    etat = structuredClone(etat)
+    try {
+      const r = poserExemple(ex, x), d = R.devis(R.nettoyer(etat, cat), cat)
+      return { ...r, total: d.total, incomplet: d.incomplet }
+    } finally { etat = avant }
+  }
+  function appliquerExemple(id) {
+    const ex = EXEMPLES.find((e) => e.id === id), x = v(); if (!ex || !x) return
+    const avant = structuredClone(etat)
+    poserExemple(ex, x)
+    rendre()
+    toast(`Exemple « ${ex.titre} » chargé : à vous de l'ajuster.`, () => { etat = avant; rendre() })
+  }
+  function ouvrirComparatif() {
+    const x = v(), m = modale('comparatif'); if (!x || !m) return
+    const ks = x.kits.map((s) => cat.par.kits.get(s)).filter((kk) => kk && kk.statut !== 'retire' && KITS_INFO[kk.slug])
+    const grilleOk = !!R.grilleKit(etat, cat)
+    const t = gab('comparatif')
+    t.style.display = 'grid'; t.style.gridTemplateColumns = `max-content repeat(${ks.length}, minmax(9rem, 1fr))`
+    const rang = (titre) => { const c = gab('comparatif-rang'); c.textContent = titre; return c }
+    const cell = (tx) => { const c = gab('comparatif-cell'); c.textContent = tx; return c }
+    t.append(rang(''), ...ks.map((kk) => {
+      const c = gab('comparatif-tete')
+      texte(c, 'nom', R.nomKit(kk, etat, cat))
+      const photo = $('[data-champ="photo"]', c); image(photo, kk.visuel, ''); montrer(photo, !!kk.visuel)
+      return c
+    }))
+    for (const [titre, champ] of LIGNES_COMPARATIF) t.append(rang(titre), ...ks.map((kk) => cell(KITS_INFO[kk.slug][champ])))
+    t.append(rang('Prix'), ...ks.map((kk) => { const mini = R.prixKitMini(etat, cat, kk.slug); return cell(grilleOk && R.num(mini) ? `dès ${euros(mini)}` : TEXTES.prixACompleter) }))
+    t.append(rang(''), ...ks.map((kk) => {
+      const c = gab('comparatif-action'), b = $('[data-action="choisir-kit"]', c), choisi = etat.kit === kk.slug
+      if (b) { b.dataset.kitChoix = kk.slug; b.textContent = choisi ? b.dataset.libChoisi : b.dataset.libChoisir; b.classList.toggle('fantome', !choisi); b.setAttribute('aria-pressed', String(choisi)) }
+      return c
+    }))
+    remplir(liste('comparatif', m), [t])
+    ouvrirModale('comparatif')
   }
 
   const modale = (nom) => $(`[data-modale="${nom}"]`, racine)
@@ -916,6 +996,12 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       allerA(etat.etape + 1)
     },
     detail() { ouvrirModale('devis') },
+    'comparer-kits'() { ouvrirComparatif() },
+    'choisir-kit'(t) {
+      const s = t.dataset.kitChoix
+      if (s && etat.kit !== s) { etat.kit = s; etat.options = {}; etat.versions = {}; etat.cases = {}; etat.packs = {} }
+      fermerModale(t.closest('dialog')); rendre()
+    },
     recommencer() { if (modale('zero')) ouvrirModale('zero'); else recommencer() },
     'hors-liste'() { etat.horsListe = true; etat.demande = 'sur-mesure'; etat.etapeDemande = etat.etape; allerA(3) },
     'longueur-inconnue'() { etat.demande = 'conseil'; etat.etapeDemande = etat.etape; allerA(3) },
@@ -940,7 +1026,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     'fermer-bulle'(t) { t.closest('[data-zone="bulle"]')?.classList.remove('ouvert') },
   }
 
-  const SELECTEUR = ['action', 'situation', 'marque', 'longueur', 'kit', 'finition', 'montage', 'version', 'case', 'nuance', 'decor', 'famille', 'modele', 'vasp',
+  const SELECTEUR = ['action', 'situation', 'marque', 'longueur', 'kit', 'finition', 'montage', 'version', 'case', 'nuance', 'decor', 'famille', 'exemple', 'modele', 'vasp',
     'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'option'].map((k) => `[data-${k}]`).join(',')
 
   function surClic(ev) {
@@ -971,6 +1057,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       if (etat.kit !== ds.kit) { etat.kit = ds.kit; etat.options = {}; etat.versions = {}; etat.cases = {}; etat.packs = {} }
       rendre(); return
     }
+    if (ds.exemple !== undefined) { appliquerExemple(ds.exemple); return }
     if (ds.finition !== undefined) { etat.finition = ds.finition; rendre(); return }
     if (ds.montageAlerte !== undefined) {
       const m = t.closest('dialog'); fermerModale(m)
