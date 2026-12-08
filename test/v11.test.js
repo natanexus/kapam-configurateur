@@ -277,6 +277,34 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect($('[data-zone="barre"]')?.textContent ?? '').not.toContain(l.etiquette === 'Sans objet' ? 'Sans objet' : '\u0000')
   })
 
+  it('PDF : la feuille d\'impression reprend le récapitulatif sans ses boutons, avec la mention de prix', () => {
+    kitEtFinition()
+    const appels = []
+    window.print = () => appels.push(document.title)
+    app.rendre()
+    const bouton = $('[data-sauver="pdf"]')
+    expect(bouton.classList.contains('masque')).toBe(false)
+    const titre = document.title
+    bouton.click()
+    expect(appels.length).toBe(1)
+    expect(appels[0]).toContain('Kapam')
+    window.dispatchEvent(new Event('afterprint'))
+    expect(document.title).toBe(titre)
+    const f = $('[data-impression]')
+    expect(f).toBeTruthy()
+    expect(f.parentElement).toBe(document.body)
+    expect(f.querySelector('a, button, [data-action]')).toBeNull()
+    const table = $('[data-bloc="recap"] [data-liste="devis"]')
+    expect(f.querySelector('[data-imp="table"]').children.length).toBe(table.children.length)
+    expect(f.textContent).toContain('Prix indicatif. Devis personnalisé sous 48h.')
+    expect(f.textContent).toContain(euros(R.devis(app.etat(), cat).total))
+    expect(f.textContent).toContain('#config=')
+    expect(f.textContent).not.toMatch(/panier|commande|caisse/i)
+    bouton.click()
+    expect($$('[data-impression]').length).toBe(1)
+    delete window.print
+  })
+
   it('lexique : premier emploi d\'un terme cliquable, une seule fois, la bulle donne la définition', () => {
     const z = document.createElement('div')
     z.innerHTML = '<h2>Finition Triply</h2><p>Bois Triply et okoumé. Le Triply est massif.</p><p class="masque">PEFC</p><p>Prise CEE, pas « ACCEE ».</p>'

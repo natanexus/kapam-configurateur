@@ -14,6 +14,7 @@ import {
   FORMULES, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
   EXEMPLES, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE, RECOMMANDES, COMPOSITION_KIT, INCLUS_COMMUN } from './config.js'
 import { LEXIQUE, poserLexique } from './lexique.js'
+import { imprimerRecap } from './impression.js'
 
 /* ------------------------------------------------------------ outils DOM --- */
 
@@ -562,7 +563,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     for (const l of $$('[data-liste="devis"]', racine)) remplir(l, tableDevis(d))
     // Garder sa configuration : partage et lien. L'envoi par e-mail et le PDF attendent la destination (Thomas).
     montrer($('[data-bloc="sauvegarde"]', racine), ok)
-    for (const b of $$('[data-bloc="sauvegarde"] [data-sauver]', racine)) montrer(b, b.dataset.sauver === 'lien' || b.dataset.sauver === 'partager')
+    for (const b of $$('[data-bloc="sauvegarde"] [data-sauver]', racine)) montrer(b, b.dataset.sauver === 'lien' || b.dataset.sauver === 'partager' || (b.dataset.sauver === 'pdf' && typeof doc.defaultView?.print === 'function'))
     montrer($('[data-bloc="completer"]', racine), items.recap.length > 0)
     remplir(liste('completer'), items.recap.map(({ o, d: dd }) => {
       const c = gab('carte-plus'), sel = !!etat.options[o.slug] && dd.etat === 'ok'
@@ -990,6 +991,14 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   /* ------------------------------------------------ garder sa configuration --- */
 
   const lienConfig = () => { const l = doc.defaultView.location; return l.href.split('#')[0] + coder(etat) }
+  /** « Télécharger (PDF) » : feuille d'impression du récapitulatif (le navigateur enregistre en PDF). */
+  function telechargerPdf() {
+    const x = v(), l = R.longueur(etat, cat)
+    const vehicule = x ? `${nomVehicule(x)}${l && l.gabarit !== 'sans-objet' ? ' · ' + l.etiquette : ''}` : ''
+    const ok = imprimerRecap({ doc, table: $('[data-bloc="recap"] [data-liste="devis"]', racine), vehicule, lien: lienConfig() })
+    if (!ok) toast("L'impression n'est pas disponible sur ce navigateur.")
+  }
+
   async function copierLien() {
     const lien = lienConfig(), w = doc.defaultView
     try { await w.navigator.clipboard.writeText(lien); toast('Lien de votre configuration copié.') }
@@ -1262,7 +1271,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     }
     if (ds.proposition === 'oui' || ds.proposition === 'non') { repondreProposition(ds.proposition === 'oui'); return }
     if (ds.allerGroupe !== undefined) { fermerModale(t.closest('dialog')); ouvrirGroupe(ds.allerGroupe); return }
-    if (ds.sauver !== undefined) { if (ds.sauver === 'lien') copierLien(); else if (ds.sauver === 'partager') partagerConfig(); return }
+    if (ds.sauver !== undefined) { if (ds.sauver === 'lien') copierLien(); else if (ds.sauver === 'partager') partagerConfig(); else if (ds.sauver === 'pdf') telechargerPdf(); return }
     if (t.classList.contains('bloque') && ds.option === undefined) return
     if (ds.situation !== undefined) { etat.situation = ds.situation; etat.demande = null; rendre(); return }
     if (ds.reco !== undefined) {
