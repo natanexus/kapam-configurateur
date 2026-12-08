@@ -277,6 +277,15 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect($('[data-zone="barre"]')?.textContent ?? '').not.toContain(l.etiquette === 'Sans objet' ? 'Sans objet' : '\u0000')
   })
 
+  it('1.2 : « Mon véhicule n\'est pas dans la liste » ouvre d\'abord le bloc marque, modèle, année, longueur', () => {
+    app.modifier((e) => { e.etape = 1; e.marque = cat.vehicules[0].marque; e.horsListe = false })
+    $('[data-action="hors-liste"]').click()
+    expect(app.etat().etape).toBe(0)
+    expect(app.etat().demande).toBeNull()
+    expect($('[data-bloc="hors-liste"]').classList.contains('masque')).toBe(false)
+    expect($('[data-etape="1.1"]').classList.contains('masque')).toBe(false)
+  })
+
   it('sans objet : la longueur ne figure pas au devis ; un kit étranger au véhicule est écarté', () => {
     const x = cat.vehicules.find((y) => y.kits.length === 1 && y.kits[0] === 'combi' && y.statut !== 'a-creer')
     const l = x.longueurs[0]

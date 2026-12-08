@@ -1226,7 +1226,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       fermerModale(t.closest('dialog')); rendre()
     },
     recommencer() { if (modale('zero')) ouvrirModale('zero'); else recommencer() },
-    'hors-liste'() { etat.horsListe = true; etat.demande = 'sur-mesure'; etat.etapeDemande = etat.etape; allerA(3) },
+    // Lien de 1.2 : on revient en 1.1 sur le bloc « marque, modèle, année, longueur » ; la demande part de son bouton.
+    'hors-liste'() { etat.horsListe = true; etat.marque = null; etat.demande = null; allerA(0); $('[data-libre="marque"]', racine)?.focus() },
     'longueur-inconnue'() { etat.demande = 'conseil'; etat.etapeDemande = etat.etape; allerA(3) },
     'ouvrir-hors-liste'() { etat.horsListe = !etat.horsListe; if (etat.horsListe) etat.marque = null; rendre(); if (etat.horsListe) $('[data-libre="marque"]', racine)?.focus() },
     'demande-sur-mesure'() { etat.horsListe = true; etat.demande = 'sur-mesure'; etat.etapeDemande = etat.etape; allerA(3) },
