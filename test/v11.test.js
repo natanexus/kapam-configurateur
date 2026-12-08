@@ -294,6 +294,8 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(f).toBeTruthy()
     expect(f.parentElement).toBe(document.body)
     expect(f.querySelector('a, button, [data-action]')).toBeNull()
+    for (const terme of $$('[data-bloc="recap"] [data-liste="devis"] [data-terme]')) expect(f.textContent).toContain(terme.textContent)
+    expect(f.querySelector('[data-terme]')).toBeNull()
     const table = $('[data-bloc="recap"] [data-liste="devis"]')
     expect(f.querySelector('[data-imp="table"]').children.length).toBe(table.children.length)
     expect(f.textContent).toContain('Prix indicatif. Devis personnalisé sous 48h.')

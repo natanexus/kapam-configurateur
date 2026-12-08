@@ -36,6 +36,7 @@ export function preparerFeuille({ doc, table, vehicule = '', lien = '', date = n
   tete.append(el(doc, 'marque', 'Kapam'), el(doc, 'sous', 'Simulation du ' + date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })))
   const copie = table.cloneNode(true)
   copie.dataset.imp = 'table'; copie.removeAttribute('data-liste')
+  for (const t of copie.querySelectorAll('[data-terme]')) t.replaceWith(doc.createTextNode(t.textContent))      // termes du lexique : on garde le mot
   for (const b of copie.querySelectorAll('a, button, [role="button"], [data-action], [data-aller-groupe], .masque')) b.remove()
   for (const x of copie.querySelectorAll('[id]')) x.removeAttribute('id')
   f.append(tete, el(doc, 'titre', 'Votre configuration'))
