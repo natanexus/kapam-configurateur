@@ -660,7 +660,7 @@
             Prix indicatif. Devis personnalisé sous 48h.
           </span>
           <a class="cfg_lien-petit" aria-expanded="false" data-action="detail" type="button">
-            Détail
+            Résumé
           </a>
         </div>
       </div>
@@ -725,6 +725,24 @@
       <a class="cfg_btn petit" data-lib-choisir="Choisir ce modèle" data-lib-retirer="Retirer de ma configuration" data-lib-ajouter="Ajouter à ma configuration" data-action="volet-basculer" type="button">
         Ajouter à ma configuration
       </a>
+    </div>
+  </aside>
+  <aside class="cfg_volet" aria-labelledby="cfg-resume-titre" aria-hidden="true" role="dialog" data-zone="resume">
+    <div class="cfg_volet-haut">
+      <h2 class="cfg_h2" id="cfg-resume-titre">Résumé</h2>
+      <a class="cfg_rond" aria-label="Fermer le résumé" data-action="fermer-resume" type="button">×</a>
+    </div>
+    <div class="cfg_volet-defile">
+      <div class="cfg_resume-visuel" data-champ="visuel-kit"></div>
+      <div class="cfg_recap" data-liste="devis"></div>
+    </div>
+    <div class="cfg_resume-pied">
+      <div class="cfg_resume-total"><span>Total indicatif TTC</span><span class="cfg_resume-montant" data-champ="total">0 €</span></div>
+      <span class="cfg_sous">Prix indicatif. Devis personnalisé sous 48h.</span>
+      <div class="cfg_resume-btns">
+        <a class="cfg_btn fantome petit" data-action="fermer-resume" type="button">Continuer ma configuration</a>
+        <a class="cfg_btn petit" data-aller-groupe="recap" type="button">Voir le récapitulatif</a>
+      </div>
     </div>
   </aside>
   <div class="cfg_toast" aria-live="polite" role="status" data-zone="toast">
@@ -1212,6 +1230,7 @@
       <span class="cfg_label" data-champ="titre">
         Section
       </span>
+      <span class="cfg_recap-sous-total" data-champ="sous-total">0 €</span>
       <a class="cfg_lien-petit" data-champ="modifier" type="button">
         Modifier
       </a>

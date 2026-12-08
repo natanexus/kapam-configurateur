@@ -55,6 +55,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   let etapeAffichee = null
   let recherche = ''
   let voletSlug = null
+  let resumeOuvert = false       // volet « Résumé » (détail du devis), ouvert depuis la barre
   let minuterieToast = null
 
   /* ---------------------------------------------------------- gabarits --- */
@@ -560,7 +561,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
     /* 7 · Récapitulatif */
     items.recap = ok ? lignesGroupe('recap') : []
-    for (const l of $$('[data-liste="devis"]', racine)) remplir(l, tableDevis(d))
+    for (const l of $$('[data-liste="devis"]', racine)) remplir(l, tableDevis(d, { sousTotaux: !!l.closest('[data-zone="resume"]') }))
     // Garder sa configuration : partage et lien. L'envoi par e-mail et le PDF attendent la destination (Thomas).
     montrer($('[data-bloc="sauvegarde"]', racine), ok)
     for (const b of $$('[data-bloc="sauvegarde"] [data-sauver]', racine)) montrer(b, b.dataset.sauver === 'lien' || b.dataset.sauver === 'partager' || (b.dataset.sauver === 'pdf' && typeof doc.defaultView?.print === 'function'))
@@ -702,15 +703,15 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const out = []
     for (const l of d.lignes) {
       if (!l) continue
-      if (l.type === 'kit') out.push({ g: 'kit', libelle: `${l.nomKit} · ${l.nomFinition}${l.longueur && !/sans objet/i.test(l.longueur) ? ' · ' + l.longueur : ''}`, montant: eurosOu(l.montant) })
+      if (l.type === 'kit') out.push({ g: 'kit', libelle: `${l.nomKit} · ${l.nomFinition}${l.longueur && !/sans objet/i.test(l.longueur) ? ' · ' + l.longueur : ''}`, montant: eurosOu(l.montant), val: l.montant })
       else if (l.type === 'montage') {
-        out.push({ g: 'montage', libelle: "Montage à l'atelier", detail: 'Prix selon le montant du devis.', montant: eurosOu(l.montantPose) })
-        out.push({ g: 'montage', libelle: 'Préparation du fourgon', detail: l.postes.map((p) => p.nom).join(', '), montant: eurosOu(l.montantPostes) })
-      } else if (l.type === 'vasp') out.push({ g: 'montage', libelle: l.nom, montant: eurosOu(l.montant) })
+        out.push({ g: 'montage', libelle: "Montage à l'atelier", detail: 'Prix selon le montant du devis.', montant: eurosOu(l.montantPose), val: l.montantPose })
+        out.push({ g: 'montage', libelle: 'Préparation du fourgon', detail: l.postes.map((p) => p.nom).join(', '), montant: eurosOu(l.montantPostes), val: l.montantPostes })
+      } else if (l.type === 'vasp') out.push({ g: 'montage', libelle: l.nom, montant: eurosOu(l.montant), val: l.montant })
       else if (l.type === 'option') {
         const o = cat.par.options.get(l.option)
-        out.push({ g: o ? placeDe(o).g : 'accessoires', libelle: l.nom + (l.versions?.length ? ` · ${l.versions.join(', ')}` : ''), montant: l.offerte ? 'Offerte' : eurosOu(l.montant) })
-      } else out.push({ g: 'couleurs', libelle: `${l.type === 'literie' ? 'Housses de literie' : l.type === 'stratifie2' ? 'Deuxième stratifié' : 'Stratifié'} ${l.nom}`, detail: l.decor ?? (cat.nuanciers ? 'Décor à choisir' : ''), montant: eurosOu(l.montant) })
+        out.push({ g: o ? placeDe(o).g : 'accessoires', libelle: l.nom + (l.versions?.length ? ` · ${l.versions.join(', ')}` : ''), montant: l.offerte ? 'Offerte' : eurosOu(l.montant), val: l.offerte ? 0 : l.montant })
+      } else out.push({ g: 'couleurs', libelle: `${l.type === 'literie' ? 'Housses de literie' : l.type === 'stratifie2' ? 'Deuxième stratifié' : 'Stratifié'} ${l.nom}`, detail: l.decor ?? (cat.nuanciers ? 'Décor à choisir' : ''), montant: eurosOu(l.montant), val: l.montant })
     }
     // Décor choisi dans une gamme incluse : pas de montant, mais l'atelier doit le lire dans la demande.
     for (const [cle, lib] of [['stratifie', 'Stratifié'], ['stratifie2', 'Deuxième stratifié'], ['literie', 'Housses de literie']]) {
@@ -729,14 +730,18 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     texte(c, 'libelle', libelle); texteOuRien(c, 'detail', detail); texte(c, 'montant', montant)
     return c
   }
-  function tableDevis(d, { sections = true } = {}) {
+  function tableDevis(d, { sections = true, sousTotaux = false } = {}) {
     const out = []
     let courant = null
-    for (const l of lignesAffichees(d)) {
+    const lignes = lignesAffichees(d)
+    for (const l of lignes) {
       if (sections && l.g !== courant) {
         const G = GROUPES.find((x) => x.id === l.g), s = gab('recap-section')
         texte(s, 'titre', l.g === 'recap' ? 'Autres accessoires' : G?.titre ?? '')
         const b = $('[data-champ="modifier"]', s); if (b) b.dataset.allerGroupe = l.g
+        // Sous-total de la rubrique : affiché dans le volet « Résumé » seulement.
+        const st = $('[data-champ="sous-total"]', s), tot = somme(lignes.filter((y) => y.g === l.g).map((y) => y.val))
+        if (st) { st.textContent = tot ? euros(tot) : ''; montrer(st, sousTotaux && tot > 0) }
         out.push(s)
       }
       courant = l.g
@@ -798,6 +803,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     }
     const pop = $('[data-modale="devis"]', racine)
     if (!chiffre && pop?.open) fermerModale(pop)
+    if (!chiffre) resumeOuvert = false
+    rendreResume(d)
   }
 
   function rendre31(d) {
@@ -846,10 +853,21 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
   /* ------------------------------------------------- volet, toast, modales --- */
 
+  /** Volet « Résumé » : le détail du devis, présenté en panneau latéral (forme de la maquette, contenu du prototype). */
+  function rendreResume(d) {
+    const r = $('[data-zone="resume"]', racine)
+    if (!r) { resumeOuvert = false; return }
+    r.classList.toggle('ouvert', resumeOuvert); r.setAttribute('aria-hidden', String(!resumeOuvert))
+    $('[data-action="detail"]', racine)?.setAttribute('aria-expanded', String(resumeOuvert))
+    for (const t of $$('[data-champ="total"]', r)) t.textContent = eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : '')
+    const k = R.kit(etat, cat), vis = $('[data-champ="visuel-kit"]', r)
+    if (vis) { image(vis, k?.visuel, '', 'contain'); montrer(vis, !!k?.visuel) }
+  }
+
   function rendreVolet() {
     const volet = $('[data-zone="volet"]', racine), fond = $('[data-zone="volet-fond"]', racine)
     const o = voletSlug ? cat.par.options.get(voletSlug) : null
-    volet?.classList.toggle('ouvert', !!o); fond?.classList.toggle('ouvert', !!o)
+    volet?.classList.toggle('ouvert', !!o); fond?.classList.toggle('ouvert', !!o || resumeOuvert)
     if (!volet || !o) return
     const vasp = o === R.optVasp(cat)
     const d = vasp ? { etat: 'ok' } : dispo(o), sel = vasp ? etat.vasp : !!etat.options[o.slug]
@@ -1217,7 +1235,9 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       if (etat.etape === 3) { if (form?.requestSubmit) form.requestSubmit(); else form?.submit?.(); return }
       allerA(etat.etape + 1)
     },
-    detail() { ouvrirModale('devis') },
+    // Le volet « Résumé » remplace la fenêtre ; elle reste en repli tant que le volet n'est pas sur la page.
+    detail() { if ($('[data-zone="resume"]', racine)) { resumeOuvert = !resumeOuvert; voletSlug = null; rendre() } else ouvrirModale('devis') },
+    'fermer-resume'() { resumeOuvert = false; rendre() },
     'comparer-kits'() { ouvrirComparatif() },
     'assistant-ajouter'() { ajouterAssistant() },
     'choisir-kit'(t) {
@@ -1257,7 +1277,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'sauver', 'option', 'reco', 'proposition'].map((k) => `[data-${k}]`).join(',')
 
   function surClic(ev) {
-    if (ev.target === $('[data-zone="volet-fond"]', racine)) { voletSlug = null; rendre(); return }
+    if (ev.target === $('[data-zone="volet-fond"]', racine)) { voletSlug = null; resumeOuvert = false; rendre(); return }
     if (ev.target.tagName === 'DIALOG') { fermerModale(ev.target); return }      // clic sur le fond de la modale
     const terme = ev.target.closest?.('[data-terme]')
     if (terme && racine.contains(terme)) { ev.preventDefault(); ev.stopPropagation(); ouvrirBulle(terme); return }
@@ -1271,7 +1291,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       return
     }
     if (ds.proposition === 'oui' || ds.proposition === 'non') { repondreProposition(ds.proposition === 'oui'); return }
-    if (ds.allerGroupe !== undefined) { fermerModale(t.closest('dialog')); ouvrirGroupe(ds.allerGroupe); return }
+    if (ds.allerGroupe !== undefined) { fermerModale(t.closest('dialog')); resumeOuvert = false; ouvrirGroupe(ds.allerGroupe); return }
     if (ds.sauver !== undefined) { if (ds.sauver === 'lien') copierLien(); else if (ds.sauver === 'partager') partagerConfig(); else if (ds.sauver === 'pdf') telechargerPdf(); return }
     if (t.classList.contains('bloque') && ds.option === undefined) return
     if (ds.situation !== undefined) { etat.situation = ds.situation; etat.demande = null; rendre(); return }
@@ -1327,7 +1347,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
   /** Entrée et Espace activent les éléments cliquables qui ne sont pas de vrais boutons. */
   function surTouche(ev) {
-    if (ev.key === 'Escape' && voletSlug) { voletSlug = null; rendre(); return }
+    if (ev.key === 'Escape' && (voletSlug || resumeOuvert)) { voletSlug = null; resumeOuvert = false; rendre(); return }
     if (ev.key !== 'Enter' && ev.key !== ' ') return
     const t = ev.target
     if (!t.matches?.('a[role="button"], [role="checkbox"], [role="radio"], div[role="button"], span[role="button"]')) return

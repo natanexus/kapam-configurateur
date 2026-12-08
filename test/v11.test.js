@@ -297,6 +297,30 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(e.finition).toBeNull()
   })
 
+  it('volet « Résumé » : ouvert depuis la barre, devis par rubrique avec sous-totaux, total, fermeture', () => {
+    kitEtFinition()
+    app.modifier((e) => { e.montage = 'atelier' })
+    const r = $('[data-zone="resume"]'), fond = $('[data-zone="volet-fond"]')
+    expect(r.classList.contains('ouvert')).toBe(false)
+    $('[data-action="detail"]').click()
+    expect(r.classList.contains('ouvert')).toBe(true)
+    expect(fond.classList.contains('ouvert')).toBe(true)
+    expect(r.getAttribute('aria-hidden')).toBe('false')
+    expect(r.querySelector('[data-champ="total"]').textContent).toMatch(/€/)
+    expect(r.querySelectorAll('[data-liste="devis"] .cfg_recap-ligne').length).toBeGreaterThan(0)
+    const st = [...r.querySelectorAll('[data-champ="sous-total"]')]
+    expect(st.some((x) => !x.classList.contains('masque') && /€/.test(x.textContent))).toBe(true)
+    // dans le récapitulatif de la page, les sous-totaux restent masqués
+    expect($$('[data-bloc="recap"] [data-champ="sous-total"]').every((x) => x.classList.contains('masque'))).toBe(true)
+    r.querySelector('[data-action="fermer-resume"]').click()
+    expect(r.classList.contains('ouvert')).toBe(false)
+    expect(fond.classList.contains('ouvert')).toBe(false)
+    $('[data-action="detail"]').click()
+    r.querySelector('[data-aller-groupe="recap"]').click()
+    expect(r.classList.contains('ouvert')).toBe(false)
+    expect(app.etat().ui.groupe).toBe('recap')
+  })
+
   it('PDF : la feuille d\'impression reprend le récapitulatif sans ses boutons, avec la mention de prix', () => {
     kitEtFinition()
     const appels = []
