@@ -308,6 +308,7 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(r.getAttribute('aria-hidden')).toBe('false')
     expect(r.querySelector('[data-champ="total"]').textContent).toMatch(/€/)
     expect(r.querySelectorAll('[data-liste="devis"] .cfg_recap-ligne').length).toBeGreaterThan(0)
+    expect(r.querySelectorAll('[data-liste="devis"] .cfg_recap-total').length).toBe(0)
     const st = [...r.querySelectorAll('[data-champ="sous-total"]')]
     expect(st.some((x) => !x.classList.contains('masque') && /€/.test(x.textContent))).toBe(true)
     // dans le récapitulatif de la page, les sous-totaux restent masqués

@@ -561,7 +561,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
     /* 7 · Récapitulatif */
     items.recap = ok ? lignesGroupe('recap') : []
-    for (const l of $$('[data-liste="devis"]', racine)) remplir(l, tableDevis(d, { sousTotaux: !!l.closest('[data-zone="resume"]') }))
+    for (const l of $$('[data-liste="devis"]', racine)) { const resume = !!l.closest('[data-zone="resume"]'); remplir(l, tableDevis(d, { sousTotaux: resume, total: !resume })) }
     // Garder sa configuration : partage et lien. L'envoi par e-mail et le PDF attendent la destination (Thomas).
     montrer($('[data-bloc="sauvegarde"]', racine), ok)
     for (const b of $$('[data-bloc="sauvegarde"] [data-sauver]', racine)) montrer(b, b.dataset.sauver === 'lien' || b.dataset.sauver === 'partager' || (b.dataset.sauver === 'pdf' && typeof doc.defaultView?.print === 'function'))
@@ -730,7 +730,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     texte(c, 'libelle', libelle); texteOuRien(c, 'detail', detail); texte(c, 'montant', montant)
     return c
   }
-  function tableDevis(d, { sections = true, sousTotaux = false } = {}) {
+  function tableDevis(d, { sections = true, sousTotaux = false, total = true } = {}) {
     const out = []
     let courant = null
     const lignes = lignesAffichees(d)
@@ -747,6 +747,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       courant = l.g
       out.push(ligneRecap(l.libelle, l.montant, l.detail))
     }
+    if (!total) return out      // le volet « Résumé » porte le total dans son pied
     const t = gab('recap-total')
     texte(t, 'libelle', 'Total indicatif TTC'); texte(t, 'montant', eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : ''))
     out.push(t)
