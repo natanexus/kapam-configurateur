@@ -2,16 +2,20 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import PAGE from './fixtures/page-v11.html?raw'
 import extrait from './fixtures/prototype-catalogue.json'
-import { normaliser, versCms } from './adaptateur.js'
+import { normaliser, versCms, avecSlugsCms } from './adaptateur.js'
+import OPTIONS_CMS from './fixtures/options-cms.json'
+import * as CONFIG from '../src/v11/config.js'
 import { indexer } from '../src/catalogue.js'
 import * as R from '../src/regles.js'
 import { creerApp } from '../src/v11/vues.js'
 import { euros } from '../src/format.js'
 import { normaliser as nuanciersDe, depuisCms, completer } from '../src/v11/nuanciers.js'
 import { lireCatalogue } from '../src/lecture-cms.js'
+import { LEXIQUE, poserLexique } from '../src/v11/lexique.js'
 import { readFileSync } from 'node:fs'
 import { coder, decoder, etatDuLien } from '../src/v11/partage.js'
 
+avecSlugsCms(OPTIONS_CMS)      // slugs réels du CMS, pour que les tables de config.js (par slug) s'appliquent
 const cat = indexer(versCms(normaliser(extrait)))
 const $ = (s) => document.querySelector(s)
 const $$ = (s) => [...document.querySelectorAll(s)]
@@ -188,6 +192,109 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(bloc().querySelector('summary').textContent).toContain(k.nom)
     expect(bloc().querySelectorAll('[data-liste="inclus"] > *').length).toBeGreaterThan(3)
     expect(bloc().textContent).toContain('Mobilier livré en modules à assembler')
+  })
+
+  it('proposition : une option réservée à la pose atelier ouvre la fenêtre, « oui » passe en atelier et coche l\'option', () => {
+    kitEtFinition()
+    app.modifier((e) => { e.montage = 'soi-meme' })
+    const o = cat.options.find((x) => { const d = R.disponibilite(x, app.etat(), cat); return d.etat === 'bloque' && d.raison === 'atelier' })
+    if (!o) return
+    const m = $('[data-modale="proposition"]')
+    app.basculerOption(o.slug)
+    expect(m.hasAttribute('open')).toBe(true)
+    expect(m.querySelector('[data-proposition="titre"]').textContent).toBe(o.nom)
+    expect(m.querySelector('[data-proposition="oui"]').textContent).toContain('pose atelier')
+    const lignes = [...m.querySelectorAll('[data-liste="detail-proposition"] > *')]
+    expect(lignes.length).toBeGreaterThan(0)
+    expect(m.textContent).not.toMatch(/total/i)
+    const avant = R.devis(app.etat(), cat).total
+    m.querySelector('[data-proposition="non"]').click()
+    expect(m.hasAttribute('open')).toBe(false)
+    expect(app.etat().montage).toBe('soi-meme')
+    expect(R.devis(app.etat(), cat).total).toBe(avant)
+    app.basculerOption(o.slug)
+    m.querySelector('[data-proposition="oui"]').click()
+    expect(app.etat().montage).toBe('atelier')
+    expect(app.etat().options[o.slug]).toBe(true)
+  })
+
+  it('tables de config.js : chaque option citée est un slug du CMS, et le catalogue de test les retrouve', () => {
+    const connus = new Set(OPTIONS_CMS.map(([slug]) => slug))
+    const cites = [
+      ...Object.values(CONFIG.SOUS_SECTIONS).flat().flatMap((x) => x.noms), ...CONFIG.CHOIX_EXCLUSIFS.flatMap((x) => [...x.noms, x.reco].filter(Boolean)),
+      ...CONFIG.PACKS.flatMap((x) => x.noms).filter((n) => !n.startsWith('#')), ...CONFIG.EXEMPLES.flatMap((x) => x.noms),
+      ...Object.values(CONFIG.SUGGESTIONS_KIT).flat(), ...CONFIG.AUTONOMIE.flatMap((x) => x.options.map((o) => o.nom)),
+    ]
+    expect(cites.length).toBeGreaterThan(60)
+    expect(cites.filter((n) => !connus.has(n))).toEqual([])
+    const presents = cites.filter((n) => cat.par.options.has(n))
+    expect(presents.length / cites.length).toBeGreaterThan(0.8)
+  })
+
+  /** Pose une configuration complète (véhicule, longueur, kit, première finition chiffrée) et rend le devis. */
+  function configurer(x, l, kit) {
+    const fin = cat.finitions.find((f) => { const p = R.prixKit({ ...R.etatVide(), vehicule: x.slug, longueur: l.slug, kit }, cat, kit, f.slug); return p && R.num(p.prix) })
+    app.remplacer({ ...R.etatVide(), v: 11, etape: 2, marque: x.marque, vehicule: x.slug, longueur: l.slug, kit, finition: fin?.slug ?? null, montage: 'soi-meme', ui: { groupe: 'kit' }, packs: {} })
+    return { fin, d: R.devis(app.etat(), cat) }
+  }
+
+  it('Kit Mado sur un fourgon long : kit proposé, prix de la grille, options du kit Mado seulement', () => {
+    // premier véhicule dont la grille chiffre le Mado en long (les véhicules sans grille affichent « prix à compléter »)
+    const chiffre = (y, l) => cat.finitions.some((f) => R.num(R.prixKit({ ...R.etatVide(), vehicule: y.slug, longueur: l.slug, kit: 'mado' }, cat, 'mado', f.slug)?.prix))
+    const x = cat.vehicules.find((y) => y.kits.includes('mado') && y.statut !== 'a-creer' && y.longueurs.some((l) => l.gabarit === 'long' && chiffre(y, l)))
+    expect(x).toBeTruthy()
+    const l = x.longueurs.find((y) => y.gabarit === 'long' && chiffre(x, y))
+    const { fin, d } = configurer(x, l, 'mado')
+    expect(fin).toBeTruthy()
+    expect(app.etat().kit).toBe('mado')
+    expect(app.etat().etape).toBe(2)
+    const ligne = d.lignes.find((y) => y.type === 'kit')
+    expect(ligne.kit).toBe('mado')
+    expect(R.num(ligne.montant) && ligne.montant > 0).toBe(true)
+    expect($('[data-liste="kits"] [data-kit="mado"]').classList.contains('selectionne')).toBe(true)
+    // aucune option réservée à un autre kit n'est proposée
+    const proposees = cat.options.filter((o) => R.disponibilite(o, app.etat(), cat).etat !== 'masque')
+    expect(proposees.filter((o) => o.kits.length && !o.kits.includes('mado'))).toEqual([])
+    expect(proposees.some((o) => o.kits.includes('mado'))).toBe(true)
+    expect($('[data-bloc="inclus"] summary').textContent).toContain('Mado')
+    expect($('[data-config="v11"] [data-champ="total"]').textContent).toMatch(/€/)
+  })
+
+  it('Combi T3 : longueur sans objet, kit Combi seul, devis chiffré', () => {
+    const x = cat.vehicules.find((y) => y.kits.includes('combi') && /t3/i.test(y.modele + ' ' + y.nom) && y.statut !== 'a-creer')
+      ?? cat.vehicules.find((y) => y.kits.includes('combi') && y.statut !== 'a-creer')
+    expect(x).toBeTruthy()
+    expect(x.kits).toEqual(['combi'])
+    const l = x.longueurs[0]
+    expect(l.gabarit).toBe('sans-objet')
+    const { fin, d } = configurer(x, l, 'combi')
+    expect(fin).toBeTruthy()
+    expect(app.etat().kit).toBe('combi')
+    expect($$('[data-liste="kits"] [data-kit]').map((b) => b.dataset.kit)).toEqual(['combi'])
+    const ligne = d.lignes.find((y) => y.type === 'kit')
+    expect(R.num(ligne.montant) && ligne.montant > 0).toBe(true)
+    expect(R.num(d.total)).toBe(true)
+    expect($('[data-zone="barre"]')?.textContent ?? '').not.toContain(l.etiquette === 'Sans objet' ? 'Sans objet' : '\u0000')
+  })
+
+  it('lexique : premier emploi d\'un terme cliquable, une seule fois, la bulle donne la définition', () => {
+    const z = document.createElement('div')
+    z.innerHTML = '<h2>Finition Triply</h2><p>Bois Triply et okoumé. Le Triply est massif.</p><p class="masque">PEFC</p><p>Prise CEE, pas « ACCEE ».</p>'
+    poserLexique(z)
+    expect([...z.querySelectorAll('[data-terme]')].map((x) => x.dataset.terme)).toEqual(['Triply', 'okoumé', 'CEE'])
+    expect(z.textContent).toBe('Finition TriplyBois Triply et okoumé. Le Triply est massif.PEFCPrise CEE, pas « ACCEE ».')
+    poserLexique(z)
+    expect(z.querySelectorAll('[data-terme]').length).toBe(3)
+    // dans la page : le bloc « inclus » du kit cite le label PEFC ou un autre terme, selon le kit
+    kitEtFinition()
+    const terme = $('[data-etape="2.1"] [data-terme]')
+    if (!terme) return
+    terme.click()
+    const bulle = $('[data-zone="bulle"]')
+    expect(bulle.classList.contains('ouvert')).toBe(true)
+    expect(bulle.textContent).toContain(LEXIQUE[terme.dataset.terme])
+    $('[data-action="fermer-bulle"]').click()
+    expect(bulle.classList.contains('ouvert')).toBe(false)
   })
 
   it('3.1 : « Quand pensez-vous avoir le véhicule » seulement pour un devis, modèle choisi mais véhicule pas encore là', () => {

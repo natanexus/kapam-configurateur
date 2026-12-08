@@ -13,6 +13,7 @@ import {
   ETAPES, GROUPES, SOUS_SECTIONS, SOUS_AUTRES, ONGLET_ID, ONGLET_DE_SECTION, CHOIX_EXCLUSIFS, PACKS,
   FORMULES, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
   EXEMPLES, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE, RECOMMANDES, COMPOSITION_KIT, INCLUS_COMMUN } from './config.js'
+import { LEXIQUE, poserLexique } from './lexique.js'
 
 /* ------------------------------------------------------------ outils DOM --- */
 
@@ -23,7 +24,7 @@ const vider = (el) => { while (el.firstChild) el.removeChild(el.firstChild) }
 const texte = (r, champ, t) => { for (const el of $$(`[data-champ="${champ}"]`, r)) el.textContent = t ?? '' }
 const texteOuRien = (r, champ, t) => { for (const el of $$(`[data-champ="${champ}"]`, r)) { el.textContent = t ?? ''; montrer(el, !!t) } }
 const norm = (t) => slugifier(t).replace(/-/g, ' ')
-const cle = (o) => slugifier(o.nom)
+const cle = (o) => o.slug      // les tables de config.js désignent les options par leur slug CMS
 const publiable = (o) => o.statut !== 'retire' && o.statut !== 'a-creer' && o.montage !== 'impose'
 const somme = (l) => l.reduce((t, x) => t + (R.num(x) ? x : 0), 0)
 const anneesLisibles = (m) => String(m || '').trim()
@@ -1050,6 +1051,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     sauver(etat)
     const focus = cleFocus(doc.activeElement)
     rendreEtapes(); rendre11(); rendre12(); rendre21(d); rendre31(d); rendreBarre(d); rendreVolet()
+    if (etat.etape === 2) { poserLexique($('[data-etape="2.1"]', racine)); poserLexique($('[data-zone="volet"]', racine)) }
     if (focus) $(focus, racine)?.focus?.({ preventScroll: true })
     if (etapeAffichee !== null && etapeAffichee !== etat.etape) { doc.defaultView?.scrollTo?.({ top: 0 }); const p = $('[data-zone="panneau"]', racine); if (p) p.scrollTop = 0 }
     etapeAffichee = etat.etape
@@ -1087,9 +1089,91 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const o = cat.par.options.get(slug); if (!o) return
     const d = dispo(o)
     if (d.etat === 'inclus' || d.etat === 'offerte' || d.etat === 'masque') return
-    if (d.etat === 'bloque') { if (d.raison === 'atelier') ouvrirGroupe('montage'); else if (d.raison === 'finition') ouvrirGroupe('kit'); else if (d.motif) toast(d.motif); return }
+    if (d.etat === 'bloque') {
+      if ((d.raison === 'atelier' || d.raison === 'finition') && ouvrirProposition(o, d)) return
+      if (d.raison === 'atelier') ouvrirGroupe('montage'); else if (d.raison === 'finition') ouvrirGroupe('kit'); else if (d.motif) toast(d.motif)
+      return
+    }
     if (etat.options[slug]) decocher(slug); else cocher(slug)
     rendre()
+  }
+
+  /* ------------------------------------------------------- proposition --- */
+  /* Une option réservée à la pose atelier ou à une autre finition se clique quand même : la fenêtre explique
+     la condition, montre ce qui s'ajoute au total (sans ancien total ni prix barré) et propose de changer en un geste. */
+
+  let proposition = null      // { slug, atelier, finition }
+  /** Applique le changement de formule ou de finition, puis coche l'option si elle devient disponible. */
+  function appliquerProposition(pr) {
+    if (pr.atelier) etat.montage = 'atelier'; else etat.finition = pr.finition
+    const o = cat.par.options.get(pr.slug)
+    if (o && dispo(o).etat === 'ok') cocher(pr.slug)
+  }
+  function lignesProposition(pr) {
+    const garde = etat, o = cat.par.options.get(pr.slug)
+    const total = (e) => R.devis(R.nettoyer(e, cat), cat)
+    let avant, apres
+    try {
+      avant = total(structuredClone(garde))
+      etat = structuredClone(garde); appliquerProposition(pr); apres = total(etat)
+    } finally { etat = garde }
+    const de = (d, test) => d.lignes.find(test)?.montant
+    const ecart = (test) => { const a = de(avant, test), b = de(apres, test); return R.num(b) ? b - (R.num(a) ? a : 0) : null }
+    const lignes = []
+    const prix = de(apres, (l) => l.type === 'option' && l.option === pr.slug)
+    if (R.num(prix) && prix) lignes.push({ lib: o.nom, m: prix })
+    if (pr.atelier) {
+      const m = ecart((l) => l.type === 'montage')
+      if (m) lignes.push({ lib: "Montage par l'atelier", sous: "Préparation du fourgon comprise : isolation, habillage, plafond, aérations.", m })
+    } else {
+      const k = ecart((l) => l.type === 'kit'), f = cat.par.finitions.get(pr.finition), f0 = cat.par.finitions.get(garde.finition)
+      if (k) lignes.push({ lib: `Finition ${f?.nom ?? pr.finition}${f0 ? ' au lieu de ' + f0.nom : ''}`, m: k })
+    }
+    if (R.num(avant.total) && R.num(apres.total)) {
+      const reste = apres.total - avant.total - lignes.reduce((t, l) => t + l.m, 0)
+      if (Math.abs(reste) >= 1) lignes.push({ lib: 'Autres options au nouveau tarif', m: reste })
+    }
+    return lignes
+  }
+  /** @returns {boolean} false si la fenêtre n'est pas sur la page (on garde alors l'ancien comportement). */
+  function ouvrirProposition(o, d) {
+    const m = modale('proposition'); if (!m) return false
+    const atelier = d.raison === 'atelier', finition = atelier ? null : (o.finitions ?? [])[0]
+    if (!atelier && !cat.par.finitions.get(finition)) return false
+    proposition = { slug: o.slug, atelier, finition }
+    const nomFin = atelier ? '' : cat.par.finitions.get(finition).nom
+    const el = (n) => $(`[data-proposition="${n}"]`, m)
+    const photo = el('photo'); if (photo) { image(photo, o.visuel, ''); montrer(photo, !!o.visuel) }
+    if (el('titre')) el('titre').textContent = o.nom
+    const tx = el('texte'), oui = el('oui')
+    if (tx) tx.textContent = atelier ? tx.dataset.texteAtelier ?? "Cette option se fait seulement avec la pose par l'atelier Kapam." : (tx.dataset.texteFinition ?? 'Cette option existe seulement en finition {finition}.').replace('{finition}', nomFin)
+    if (oui) oui.textContent = atelier ? oui.dataset.libAtelier ?? 'Passer à la pose atelier' : (oui.dataset.libFinition ?? 'Passer en finition {finition}').replace('{finition}', nomFin)
+    remplir(liste('detail-proposition', m), lignesProposition(proposition).map((l) => {
+      const c = gab('detail-ajout')
+      texte(c, 'libelle', l.lib); texte(c, 'sous', l.sous ?? ''); montrer($('[data-champ="sous"]', c), !!l.sous)
+      texte(c, 'montant', `${l.m < 0 ? '−' : '+'} ${euros(Math.abs(l.m))}`)
+      return c
+    }))
+    ouvrirModale('proposition')
+    return true
+  }
+  function repondreProposition(oui) {
+    const pr = proposition; proposition = null
+    fermerModale(modale('proposition'))
+    if (!oui || !pr) return
+    const avant = structuredClone(etat), o = cat.par.options.get(pr.slug)
+    appliquerProposition(pr)
+    rendre()
+    toast(`${pr.atelier ? 'Pose atelier choisie' : 'Finition ' + (cat.par.finitions.get(pr.finition)?.nom ?? '') + ' choisie'}${etat.options[pr.slug] ? ' · ' + o.nom + ' : ajouté à votre devis' : ''}`, () => { etat = avant; rendre() })
+  }
+
+  /** Bulle du lexique : « terme : définition », près du mot cliqué ; un second clic sur le même mot la referme. */
+  function ouvrirBulle(el) {
+    const b = $('[data-zone="bulle"]', racine), def = LEXIQUE[el.dataset.terme]; if (!b || !def) return
+    if (b.classList.contains('ouvert') && b.dataset.terme === el.dataset.terme) { b.classList.remove('ouvert'); return }
+    const tx = $('[data-bulle="texte"]', b); if (tx) tx.textContent = `${el.dataset.terme} : ${def}`
+    b.dataset.terme = el.dataset.terme
+    b.classList.add('ouvert')
   }
 
   function choisirMontage(mode) {
@@ -1160,11 +1244,13 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   }
 
   const SELECTEUR = ['action', 'situation', 'marque', 'longueur', 'kit', 'finition', 'montage', 'version', 'case', 'nuance', 'decor', 'famille', 'exemple', 'autonomie', 'modele', 'vasp',
-    'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'sauver', 'option', 'reco'].map((k) => `[data-${k}]`).join(',')
+    'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'sauver', 'option', 'reco', 'proposition'].map((k) => `[data-${k}]`).join(',')
 
   function surClic(ev) {
     if (ev.target === $('[data-zone="volet-fond"]', racine)) { voletSlug = null; rendre(); return }
     if (ev.target.tagName === 'DIALOG') { fermerModale(ev.target); return }      // clic sur le fond de la modale
+    const terme = ev.target.closest?.('[data-terme]')
+    if (terme && racine.contains(terme)) { ev.preventDefault(); ev.stopPropagation(); ouvrirBulle(terme); return }
     const t = ev.target.closest(SELECTEUR)
     if (!t || !racine.contains(t)) return
     if (t.tagName === 'A' && (t.getAttribute('href') ?? '#') === '#') ev.preventDefault()   // bloc lien Webflow : pas de saut en haut de page
@@ -1174,6 +1260,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       if (ACTIONS[ds.action]) { ev.preventDefault(); ACTIONS[ds.action](t) }
       return
     }
+    if (ds.proposition === 'oui' || ds.proposition === 'non') { repondreProposition(ds.proposition === 'oui'); return }
     if (ds.allerGroupe !== undefined) { fermerModale(t.closest('dialog')); ouvrirGroupe(ds.allerGroupe); return }
     if (ds.sauver !== undefined) { if (ds.sauver === 'lien') copierLien(); else if (ds.sauver === 'partager') partagerConfig(); return }
     if (t.classList.contains('bloque') && ds.option === undefined) return
@@ -1233,7 +1320,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (ev.key === 'Escape' && voletSlug) { voletSlug = null; rendre(); return }
     if (ev.key !== 'Enter' && ev.key !== ' ') return
     const t = ev.target
-    if (!t.matches?.('a[role="button"], [role="checkbox"], [role="radio"], div[role="button"]')) return
+    if (!t.matches?.('a[role="button"], [role="checkbox"], [role="radio"], div[role="button"], span[role="button"]')) return
     ev.preventDefault(); t.click()
   }
 

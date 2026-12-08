@@ -35,8 +35,12 @@ const kitCms = (k) => (k === 'Combi T2-T3' ? 'combi' : k.toLowerCase())
 const ID_BICOLORE = '3e370bd669cd81ca97bee98459905ce5'
 /** Véhicules recommandés du prototype (RECOMMANDES), à valider par Willy. */
 const RECOMMANDES = ['3e370bd669cd81dfb3d1c9619bb11e8d', '3e370bd669cd81ea93daddace0c26110', '3e370bd669cd81549d69d9abb3bb316d']
+let SLUGS_CMS = null
+/** Donne aux options du prototype leur vrai slug CMS (paires [slug, nom] de fixtures/options-cms.json), retrouvé par le nom. */
+export const avecSlugsCms = (paires) => { SLUGS_CMS = paires ? new Map(paires.map(([slug, nom]) => [slugifier(nom), slug])) : null }
 export const slugOption = (o) => (o.section === 'Services & montage' && o.ordre === 1 ? 'montage-atelier'
-  : o.section === 'Services & montage' && o.ordre === 2 ? 'homologation-vasp' : o.id === ID_BICOLORE ? 'mobilier-bicolore' : o.id)
+  : o.section === 'Services & montage' && o.ordre === 2 ? 'homologation-vasp' : o.id === ID_BICOLORE ? 'mobilier-bicolore'
+    : SLUGS_CMS?.get(slugifier(o.nom)) ?? o.id)
 export const slugLongueur = (v, i) => `${v.id}-l${i}`
 export const slugChoix = (o, i) => `${o.id}--c${i}`
 export const slugCase = (o, i) => `${o.id}--m${i}`
