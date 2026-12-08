@@ -229,7 +229,7 @@ export function devis(e, c) {
   if (k && f) {
     const pk = prixKit(e, c)
     lignes.push({ type: 'kit', kit: k.slug, nomKit: nomKit(k, e, c), finition: f.slug, nomFinition: f.nom,
-      longueur: longueur(e, c)?.etiquette ?? null, montant: pk.prix, aCompleter: pk.aCompleter })
+      longueur: gabarit(e, c) === 'sans-objet' ? null : longueur(e, c)?.etiquette ?? null, montant: pk.prix, aCompleter: pk.aCompleter })
   }
   // Options offertes avec le kit : juste sous le kit, à 0 €.
   if (k) for (const o of c.options) {
@@ -281,6 +281,9 @@ export const estimation = (mode, e, c) => devis({ ...e, montage: mode, vasp: mod
 export function nettoyer(e0, c) {
   const e = structuredClone(e0)
   e.attributs ??= {}
+  // Un kit que le véhicule n'accepte pas (lien partagé, état ancien) ne reste pas au devis.
+  const kv = vehicule(e, c)?.kits
+  if (e.kit && kv?.length && !kv.includes(e.kit)) { e.kit = null; e.finition = null }
   if (e.kit && e.finition && vehicule(e, c) && !prixKit(e, c).dispo) e.finition = null
   if (e.finition !== 'best') { e.attributs.stratifie = ''; e.attributs.stratifie2 = '' }
   if (!e.options[SLUG_BICOLORE]) e.attributs.stratifie2 = ''

@@ -277,6 +277,17 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect($('[data-zone="barre"]')?.textContent ?? '').not.toContain(l.etiquette === 'Sans objet' ? 'Sans objet' : '\u0000')
   })
 
+  it('sans objet : la longueur ne figure pas au devis ; un kit étranger au véhicule est écarté', () => {
+    const x = cat.vehicules.find((y) => y.kits.length === 1 && y.kits[0] === 'combi' && y.statut !== 'a-creer')
+    const l = x.longueurs[0]
+    const { d } = configurer(x, l, 'combi')
+    expect(d.lignes.find((y) => y.type === 'kit').longueur).toBeNull()
+    expect($('[data-bloc="recap"] [data-liste="devis"]').textContent).not.toContain('Sans objet')
+    const e = R.nettoyer({ ...app.etat(), kit: 'travel', finition: 'best' }, cat)
+    expect(e.kit).toBeNull()
+    expect(e.finition).toBeNull()
+  })
+
   it('PDF : la feuille d\'impression reprend le récapitulatif sans ses boutons, avec la mention de prix', () => {
     kitEtFinition()
     const appels = []
