@@ -25,6 +25,8 @@ const HTML = `
       <div data-bloc="alerte">Élément incompatible</div>
     </div>
   </div>
+  <a data-lien="comment-ca-marche" href="#">Comment ça marche ?</a>
+  <div data-bloc="info-devis"><a data-action="fermer-info" href="#"></a>Votre devis se construit en 3 étapes</div>
   <p data-champ="total"></p>
   <a data-action="envoyer" href="#">Envoyer ma demande</a>
 </div>`
@@ -165,6 +167,23 @@ describe('nav et drawer', () => {
     let ouvert = 0; window.kapamDevisDrawer = { ouvrir: () => { ouvert += 1 } }
     envoyerVersFormulaire(document, envois[0])
     expect(document.querySelector('#devis-drawer [name="Recapitulatif"]').value).toBe(envois[0]); expect(ouvert).toBe(1)
+  })
+  it('« Comment ça marche ? » ouvre la pop-up ; croix, Échap ou clic ailleurs la referment sans fermer le drawer', () => {
+    configurer()
+    const { recap, racine } = monter()
+    const info = racine.querySelector('[data-bloc="info-devis"]')
+    expect(info.hidden).toBe(true)
+    recap.ouvrir(); clic('[data-lien="comment-ca-marche"]', racine)
+    expect(info.hidden).toBe(false)
+    clic('[data-action="fermer-info"]', racine)
+    expect(info.hidden).toBe(true); expect(recap.ouvert()).toBe(true)
+    clic('[data-lien="comment-ca-marche"]', racine)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(info.hidden).toBe(true); expect(recap.ouvert()).toBe(true)
+    clic('[data-lien="comment-ca-marche"]', racine); clic('[data-champ="total"]', racine)
+    expect(info.hidden).toBe(true)
+    clic('[data-lien="comment-ca-marche"]', racine); recap.fermer(); recap.ouvrir()
+    expect(info.hidden).toBe(true)
   })
   it('n\'écrit aucun mot interdit', () => {
     configurer()

@@ -54,3 +54,9 @@ Le script pose sur chaque ligne `data-ligne="kit" | "montage" | "element:<id>"` 
 ## Envoi
 
 « Envoyer ma demande » remplit le champ caché `Recapitulatif` du formulaire de `#devis-drawer`, puis ouvre ce drawer.
+
+## Pop-up « Comment ça marche ? »
+
+- Lien : `a[data-lien="comment-ca-marche"]` dans le bloc info.
+- Pop-up : `div[data-bloc="info-devis"]`, dernier enfant de la carte du drawer (position absolue, en bas). Masquée par `hidden` au démarrage.
+- Croix : `[data-action="fermer-info"]`. Un clic ailleurs dans le drawer ou Échap la referme ; un second Échap ferme le drawer.

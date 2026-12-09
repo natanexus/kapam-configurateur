@@ -9,6 +9,8 @@
  *     [data-liste="devis"]                    ← reçoit les lignes
  *     [data-gabarit="ligne"]                  ← gabarit caché d'une ligne
  *     [data-champ="total"]  [data-action="envoyer"]
+ *     [data-lien="comment-ca-marche"]         ← ouvre la pop-up d'explication
+ *     [data-bloc="info-devis"]                ← la pop-up (dans la carte du drawer), fermée par [data-action="fermer-info"]
  */
 import { TEXTES } from './config.js'
 import { euros } from './format.js'
@@ -34,6 +36,18 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
   const gabarit = racine && $('[data-gabarit="ligne"]', racine)
   const zone = racine && $('[data-liste="devis"]', racine)
   let declencheur = null
+  const info = racine && $('[data-bloc="info-devis"]', racine)
+  const lienInfo = racine && $('[data-lien="comment-ca-marche"]', racine)
+  if (info) { info.hidden = true; lienInfo?.setAttribute('aria-expanded', 'false') }
+
+  /** Pop-up « Comment fonctionne le devis Kapam ? », posée sur le bas du drawer. */
+  function montrerInfo(oui) {
+    if (!info || info.hidden === !oui) return
+    info.hidden = !oui
+    lienInfo?.setAttribute('aria-expanded', String(oui))
+    if (oui) $('[data-action="fermer-info"]', info)?.focus?.({ preventScroll: true })
+    else lienInfo?.focus?.({ preventScroll: true })
+  }
 
   const ouvert = () => !!racine && racine.style.display === 'flex'
 
@@ -83,6 +97,7 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
 
   function fermer() {
     if (!racine) return
+    if (info) { info.hidden = true; lienInfo?.setAttribute('aria-expanded', 'false') }
     racine.style.display = ''
     html.classList.remove(CLASSE_OUVERT)
     declencheur?.focus?.()
@@ -100,6 +115,9 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
   doc.defaultView?.addEventListener('click', surClic, true)
 
   racine?.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-lien="comment-ca-marche"]')) { ev.preventDefault(); montrerInfo(info?.hidden ?? false); return }
+    // Un clic ailleurs dans le drawer referme la pop-up.
+    if (info && !info.hidden && !ev.target.closest('[data-bloc="info-devis"]')) montrerInfo(false)
     const t = ev.target.closest('[data-modal-fermer], [data-action]')
     if (!t) return
     if (t.matches('[data-modal-fermer]')) { ev.preventDefault(); fermer(); return }
@@ -113,12 +131,16 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
       case 'moins': ev.preventDefault(); if (cle) liste.quantifier(cle.slice(8), quantite() - 1); break
       case 'plus': ev.preventDefault(); if (cle) liste.quantifier(cle.slice(8), quantite() + 1); break
       case 'envoyer': { ev.preventDefault(); const recap = liste.recap(); fermer(); envoyer(recap); break }
+      case 'fermer-info': ev.preventDefault(); montrerInfo(false); break
       case 'modifier': if (surPageConfigurateur) { ev.preventDefault(); fermer() } break
       default:
     }
   })
 
-  const surTouche = (ev) => { if (ev.key === 'Escape' && ouvert()) fermer() }
+  const surTouche = (ev) => {
+    if (ev.key !== 'Escape' || !ouvert()) return
+    if (info && !info.hidden) montrerInfo(false); else fermer()
+  }
   doc.addEventListener('keydown', surTouche)
   const desabonner = liste.abonner(rendre)
   const detruire = () => { doc.defaultView?.removeEventListener('click', surClic, true); doc.removeEventListener('keydown', surTouche); desabonner() }
