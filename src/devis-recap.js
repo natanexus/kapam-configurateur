@@ -15,6 +15,7 @@
 import { TEXTES } from './config.js'
 import { euros } from './format.js'
 import { totalDevis, elementDuBouton } from './devis-liste.js'
+import { elementDeCarte, elementsDeFiche, separerGroupes } from './devis-pages.js'
 
 export const SELECTEUR_NAV = '#btn-nav-devis-number'
 export const CLASSE_REMPLI = 'devis-rempli'
@@ -110,9 +111,34 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
     const nav = cible?.closest(SELECTEUR_NAV + ', [data-devis-recap-ouvrir]')
     if (nav) { ev.preventDefault(); ev.stopImmediatePropagation(); ouvrir(nav); return }
     const ajout = cible?.closest('[data-devis-ajouter]')
-    if (ajout) { ev.preventDefault(); ev.stopImmediatePropagation(); liste.ajouter(elementDuBouton(ajout)); ouvrir(ajout) }
+    if (ajout) {
+      ev.preventDefault(); ev.stopImmediatePropagation()
+      // Sur une carte de la boutique, le bouton n'a pas besoin de ses propres attributs : la carte les porte.
+      const b = elementDuBouton(ajout), carte = ajout.closest('[data-carte]'), c = carte ? elementDeCarte(carte) : {}
+      liste.ajouter({ ...b, id: b.id || c.id, nom: b.nom || c.nom, prix: b.prix ?? c.prix, image: b.image || c.image })
+      ouvrir(ajout)
+      return
+    }
+    // Fiche kit : la case « montage en atelier » se coche ici si aucun autre script ne l'a fait.
+    const pose = cible?.closest('[data-fiche="kit"] [data-montage]')
+    if (pose) {
+      const avant = pose.getAttribute('aria-pressed')
+      doc.defaultView.setTimeout(() => { if (pose.getAttribute('aria-pressed') === avant) pose.setAttribute('aria-pressed', avant === 'true' ? 'false' : 'true') }, 0)
+    }
   }
   doc.defaultView?.addEventListener('click', surClic, true)
+
+  // Fiche kit : « Ajouter à mon devis » est le bouton d'envoi du formulaire de sélection. Rien n'est envoyé.
+  const fiche = doc.querySelector('[data-fiche="kit"]')
+  if (fiche) separerGroupes(fiche)
+  const surEnvoi = (ev) => {
+    const f = ev.target?.closest?.('[data-fiche="kit"]')
+    if (!f) return
+    ev.preventDefault(); ev.stopImmediatePropagation()
+    for (const x of elementsDeFiche(f, doc.defaultView.location?.pathname ?? null)) liste.ajouter(x)
+    ouvrir(ev.submitter ?? null)
+  }
+  doc.defaultView?.addEventListener('submit', surEnvoi, true)
 
   racine?.addEventListener('click', (ev) => {
     if (ev.target.closest('[data-lien="comment-ca-marche"]')) { ev.preventDefault(); montrerInfo(info?.hidden ?? false); return }
@@ -143,7 +169,7 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
   }
   doc.addEventListener('keydown', surTouche)
   const desabonner = liste.abonner(rendre)
-  const detruire = () => { doc.defaultView?.removeEventListener('click', surClic, true); doc.removeEventListener('keydown', surTouche); desabonner() }
+  const detruire = () => { doc.defaultView?.removeEventListener('click', surClic, true); doc.defaultView?.removeEventListener('submit', surEnvoi, true); doc.removeEventListener('keydown', surTouche); desabonner() }
 
   return { rendre, ouvrir, fermer, ouvert, detruire }
 }

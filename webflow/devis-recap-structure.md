@@ -60,3 +60,9 @@ Le script pose sur chaque ligne `data-ligne="kit" | "montage" | "element:<id>"` 
 - Lien : `a[data-lien="comment-ca-marche"]` dans le bloc info.
 - Pop-up : `div[data-bloc="info-devis"]`, dernier enfant de la carte du drawer (position absolue, en bas). Masquée par `hidden` au démarrage.
 - Croix : `[data-action="fermer-info"]`. Un clic ailleurs dans le drawer ou Échap la referme ; un second Échap ferme le drawer.
+
+## Boutons d'ajout déjà branchés
+
+- **Cartes d'accessoires** (`[data-carte="produit"]`, page Accessoires) : lien `a.boutique_carte_ajouter[data-devis-ajouter=""]`. Sans valeur, le bouton reprend `data-produit`, `data-nom`, le prix affiché (`[data-champ="prix"]`) et le visuel de la carte.
+- **Fiche kit** (`[data-fiche="kit"]`, `data-slug`) : le bouton d'envoi du formulaire de sélection (« Ajouter à mon devis ») ajoute le kit avec les choix cochés (finition, tissu) et le prix affiché (`[data-champ="prix-mini"]`). Rien n'est envoyé. Si la case `[data-montage="atelier"]` est cochée (`aria-pressed="true"`), une ligne « Montage en atelier Kapam » suit, avec le prix de `[data-champ="prix-montage"]`.
+- Les deux groupes de boutons radio de la fiche portent le même nom dans Webflow : le script les sépare au chargement.
