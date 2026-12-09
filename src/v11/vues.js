@@ -15,6 +15,7 @@ import {
   EXEMPLES, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE, RECOMMANDES, COMPOSITION_KIT, INCLUS_COMMUN } from './config.js'
 import { LEXIQUE, poserLexique } from './lexique.js'
 import { imprimerRecap } from './impression.js'
+import { resumePourListe } from '../devis-liste.js'
 
 /* ------------------------------------------------------------ outils DOM --- */
 
@@ -1075,7 +1076,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (pret() && !etat.montage) etat.montage = 'soi-meme'          // « En kit » d'office (réunion du 05/11)
     etat = R.nettoyer(etat, cat)
     const d = R.devis(etat, cat)
-    etat.resume = d.lignes.length ? { recap: recapTexte(d), total: d.total, vehicule: v() ? nomVehicule(v()) : null } : null
+    etat.resume = d.lignes.length ? { recap: recapTexte(d), total: d.total, vehicule: v() ? nomVehicule(v()) : null,
+      devis: resumePourListe(d, { vehicule: v() ? nomVehicule(v()) : null, image: R.kit(etat, cat)?.visuel ?? null, imageMontage: R.optMontage(cat)?.visuel ?? null }) } : null
     sauver(etat)
     const focus = cleFocus(doc.activeElement)
     rendreEtapes(); rendre11(); rendre12(); rendre21(d); rendre31(d); rendreBarre(d); rendreVolet()

@@ -3,10 +3,25 @@ import { lireCatalogue } from './lecture-cms.js'
 import { indexer } from './catalogue.js'
 import { charger } from './etat.js'
 import { creerDevis, lireFormules } from './devis.js'
+import { creerListe } from './devis-liste.js'
+import { creerRecap, envoyerVersFormulaire } from './devis-recap.js'
 
 export { creerDevis, lireFormules }
 
+/** « Mon devis » : compteur et bouton de la nav, drawer #devis-recap. Indépendant de la modale à étapes. */
+function demarrerListe() {
+  const liste = creerListe({ configurateur: () => window.kapamConfigurateur?.app ?? null })
+  const recap = creerRecap({
+    document, liste,
+    envoyer: (texte) => envoyerVersFormulaire(document, texte),
+    surPageConfigurateur: !!document.querySelector('[data-config="v11"]'),
+  })
+  recap.rendre()
+  window.kapamMonDevis = { ...liste, ouvrir: () => recap.ouvrir(), fermer: recap.fermer }
+}
+
 function demarrer() {
+  demarrerListe()
   const racine = document.querySelector('[data-devis]')
   if (!racine) return
   const zone = racine.querySelector('[data-devis-donnees]') ?? racine

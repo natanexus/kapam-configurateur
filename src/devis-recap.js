@@ -1,0 +1,140 @@
+/* Drawer « Mon devis » (composant FOOTER, #devis-recap) et boutons de la nav.
+ *
+ * Contrat avec Webflow (voir webflow/devis-recap-structure.md) :
+ *   html.devis-rempli                         ← posé ici dès que le devis a au moins une ligne
+ *   #btn-nav-devis-number  .devis-btn-number  ← bouton de la nav et son compteur
+ *   #devis-recap                              ← le drawer (display:none dans le Designer, « flex » une fois ouvert)
+ *     [data-modal-fermer]                     ← voile et croix
+ *     [data-champ="nombre"]                   ← compteur du titre
+ *     [data-liste="devis"]                    ← reçoit les lignes
+ *     [data-gabarit="ligne"]                  ← gabarit caché d'une ligne
+ *     [data-champ="total"]  [data-action="envoyer"]
+ */
+import { TEXTES } from './config.js'
+import { euros } from './format.js'
+import { totalDevis, elementDuBouton } from './devis-liste.js'
+
+export const SELECTEUR_NAV = '#btn-nav-devis-number'
+export const CLASSE_REMPLI = 'devis-rempli'
+const CLASSE_OUVERT = 'devis-recap-ouvert'
+const PAGE_CONFIGURATEUR = '/configurateur'
+
+const $ = (s, r) => r.querySelector(s)
+const $$ = (s, r) => [...r.querySelectorAll(s)]
+const montrer = (el, oui) => { if (el) el.hidden = !oui }
+const texte = (r, champ, t) => { const el = $(`[data-champ="${champ}"]`, r); if (el) el.textContent = t ?? ''; return el }
+
+/**
+ * @param {{ document: Document, liste: ReturnType<import('./devis-liste.js').creerListe>,
+ *           envoyer?: (recap: string) => void, surPageConfigurateur?: boolean }} o
+ */
+export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageConfigurateur = false }) {
+  const racine = doc.getElementById('devis-recap')
+  const html = doc.documentElement
+  const gabarit = racine && $('[data-gabarit="ligne"]', racine)
+  const zone = racine && $('[data-liste="devis"]', racine)
+  let declencheur = null
+
+  const ouvert = () => !!racine && racine.style.display === 'flex'
+
+  function ligne(l, premiere) {
+    const el = gabarit.cloneNode(true)
+    el.removeAttribute('data-gabarit'); el.hidden = false
+    el.dataset.ligne = l.cle
+    el.classList.toggle('est-premiere', premiere)
+    texte(el, 'titre', l.titre)
+    montrer(texte(el, 'detail', l.detail), !!l.detail)
+    texte(el, 'prix', euros(l.montant) ?? TEXTES.prixACompleter)
+    montrer($('[data-champ="indicatif"]', el), l.indicatif && l.montant !== null)
+    const img = $('[data-champ="image"]', el)
+    if (img) { if (l.image) { img.src = l.image; img.removeAttribute('srcset') } img.alt = ''; montrer(img, !!l.image) }
+    const modifier = $('[data-action="modifier"]', el)
+    if (modifier) { modifier.setAttribute('href', PAGE_CONFIGURATEUR); montrer(modifier, l.cle === 'kit') }
+    montrer($('[data-bloc="quantite"]', el), l.type === 'element')
+    texte(el, 'quantite', l.quantite ?? '')
+    const moins = $('[data-action="moins"]', el)
+    if (moins) moins.setAttribute('aria-disabled', String((l.quantite ?? 1) <= 1))
+    $('[data-action="retirer"]', el)?.setAttribute('aria-label', `Retirer « ${l.titre} » de mon devis`)
+    montrer($('[data-bloc="alerte"]', el), !!l.incompatible)
+    return el
+  }
+
+  function rendre() {
+    const lignes = liste.lignes()
+    html.classList.toggle(CLASSE_REMPLI, lignes.length > 0)
+    for (const n of $$('.devis-btn-number', doc)) n.textContent = String(lignes.length)
+    if (!racine) return
+    texte(racine, 'nombre', String(lignes.length))
+    if (zone && gabarit) zone.replaceChildren(...lignes.map((l, i) => ligne(l, i === 0)))
+    const t = totalDevis(lignes)
+    texte(racine, 'total', euros(t.total) + (t.incomplet ? ' (incomplet)' : ''))
+    if (!lignes.length && ouvert()) fermer()
+  }
+
+  function ouvrir(source = null) {
+    if (!racine) return
+    declencheur = source
+    rendre()
+    racine.style.display = 'flex'
+    html.classList.add(CLASSE_OUVERT)
+    $('.modal-compat_scroll', racine)?.scrollTo?.(0, 0)
+    $('[data-modal-fermer][role="button"], a[data-modal-fermer]', racine)?.focus?.({ preventScroll: true })
+  }
+
+  function fermer() {
+    if (!racine) return
+    racine.style.display = ''
+    html.classList.remove(CLASSE_OUVERT)
+    declencheur?.focus?.()
+    declencheur = null
+  }
+
+  // Phase de capture : le bouton est un lien « # », et site.js écoute aussi les boutons de la nav.
+  const surClic = (ev) => {
+    const cible = ev.target instanceof doc.defaultView.Element ? ev.target : null
+    const nav = cible?.closest(SELECTEUR_NAV + ', [data-devis-recap-ouvrir]')
+    if (nav) { ev.preventDefault(); ev.stopImmediatePropagation(); ouvrir(nav); return }
+    const ajout = cible?.closest('[data-devis-ajouter]')
+    if (ajout) { ev.preventDefault(); ev.stopImmediatePropagation(); liste.ajouter(elementDuBouton(ajout)); ouvrir(ajout) }
+  }
+  doc.defaultView?.addEventListener('click', surClic, true)
+
+  racine?.addEventListener('click', (ev) => {
+    const t = ev.target.closest('[data-modal-fermer], [data-action]')
+    if (!t) return
+    if (t.matches('[data-modal-fermer]')) { ev.preventDefault(); fermer(); return }
+    const cle = t.closest('[data-ligne]')?.dataset.ligne
+    const quantite = () => liste.lignes().find((l) => l.cle === cle)?.quantite ?? 1
+    switch (t.dataset.action) {
+      case 'retirer':
+        ev.preventDefault()
+        if (cle) liste.retirer(cle)
+        break
+      case 'moins': ev.preventDefault(); if (cle) liste.quantifier(cle.slice(8), quantite() - 1); break
+      case 'plus': ev.preventDefault(); if (cle) liste.quantifier(cle.slice(8), quantite() + 1); break
+      case 'envoyer': { ev.preventDefault(); const recap = liste.recap(); fermer(); envoyer(recap); break }
+      case 'modifier': if (surPageConfigurateur) { ev.preventDefault(); fermer() } break
+      default:
+    }
+  })
+
+  const surTouche = (ev) => { if (ev.key === 'Escape' && ouvert()) fermer() }
+  doc.addEventListener('keydown', surTouche)
+  const desabonner = liste.abonner(rendre)
+  const detruire = () => { doc.defaultView?.removeEventListener('click', surClic, true); doc.removeEventListener('keydown', surTouche); desabonner() }
+
+  return { rendre, ouvrir, fermer, ouvert, detruire }
+}
+
+/** Joint le récapitulatif au formulaire du drawer « Demander un devis » (#devis-drawer) et l'ouvre. */
+export function envoyerVersFormulaire(doc, recap) {
+  const form = doc.querySelector('#devis-drawer form')
+  if (form) {
+    let champ = form.querySelector('[name="Recapitulatif"]')
+    if (!champ) { champ = doc.createElement('input'); champ.type = 'hidden'; champ.name = 'Recapitulatif'; champ.setAttribute('data-name', 'Recapitulatif'); form.append(champ) }
+    champ.value = recap
+  }
+  const w = doc.defaultView
+  if (w?.kapamDevisDrawer?.ouvrir) w.kapamDevisDrawer.ouvrir()
+  else w?.kapamDevis?.ouvrir?.()
+}

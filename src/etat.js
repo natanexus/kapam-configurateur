@@ -2,6 +2,8 @@
 import { CLE_STOCKAGE, DUREE_STOCKAGE_JOURS } from './config.js'
 import { etatVide } from './regles.js'
 
+/** « Mon devis » (nav, drawer) se met à jour dans le même onglet : l'événement « storage » ne vient que des autres. */
+const prevenir = () => { try { globalThis.dispatchEvent?.(new globalThis.CustomEvent('kapam:devis')) } catch { /* hors navigateur */ } }
 const stockage = () => { try { return globalThis.localStorage } catch { return null } }
 
 /** Lit l'état enregistré, ou un état vide s'il manque, est périmé ou illisible. */
@@ -19,10 +21,12 @@ export function charger(maintenant = Date.now()) {
 
 export function sauver(etat, maintenant = Date.now()) {
   try { stockage()?.setItem(CLE_STOCKAGE, JSON.stringify({ etat, maj: maintenant })) } catch { /* stockage indisponible */ }
+  prevenir()
 }
 
 export function effacer() {
   try { stockage()?.removeItem(CLE_STOCKAGE) } catch { /* ignoré */ }
+  prevenir()
 }
 
 /** Appelle `cb(etat)` quand un autre onglet modifie la configuration. Renvoie la fonction de désabonnement. */
