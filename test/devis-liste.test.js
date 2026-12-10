@@ -18,7 +18,7 @@ const HTML = `
   <div data-liste="devis"></div>
   <div data-gabarits>
     <div data-gabarit="ligne">
-      <img data-champ="image"><p data-champ="titre"></p><a data-action="retirer" href="#"></a>
+      <img class="devis-recap_image" src="" srcset="x 2x"><p data-champ="titre"></p><a data-action="retirer" href="#"></a>
       <p data-champ="detail"></p><p data-champ="prix"></p><span data-champ="indicatif">indicatif</span>
       <a data-action="modifier" href="#">Modifier la configuration</a>
       <div data-bloc="quantite"><a data-action="moins" href="#"></a><span data-champ="quantite"></span><a data-action="plus" href="#"></a></div>
@@ -184,6 +184,15 @@ describe('nav et drawer', () => {
     expect(info.hidden).toBe(true)
     clic('[data-lien="comment-ca-marche"]', racine); recap.fermer(); recap.ouvrir()
     expect(info.hidden).toBe(true)
+  })
+  it('la vignette reçoit le visuel de la ligne, trouvée par sa classe ; sans visuel elle reste vide', () => {
+    const r = resume(); r.devis.image = 'https://exemple.test/travel.jpg'
+    configurer(r)
+    const { recap, racine } = monter()
+    recap.ouvrir()
+    const [kit, pose] = racine.querySelectorAll('[data-liste="devis"] .devis-recap_image')
+    expect(kit.getAttribute('src')).toBe('https://exemple.test/travel.jpg'); expect(kit.hasAttribute('srcset')).toBe(false)
+    expect(pose.hasAttribute('src')).toBe(false); expect(pose.hidden).toBe(false)
   })
   it('n\'écrit aucun mot interdit', () => {
     configurer()

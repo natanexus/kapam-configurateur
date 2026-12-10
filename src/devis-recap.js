@@ -61,8 +61,13 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
     montrer(texte(el, 'detail', l.detail), !!l.detail)
     texte(el, 'prix', euros(l.montant) ?? TEXTES.prixACompleter)
     montrer($('[data-champ="indicatif"]', el), l.indicatif && l.montant !== null)
-    const img = $('[data-champ="image"]', el)
-    if (img) { if (l.image) { img.src = l.image; img.removeAttribute('srcset') } img.alt = ''; montrer(img, !!l.image) }
+    // L'image Webflow n'a pas gardé son attribut data-champ : on la trouve aussi par sa classe.
+    // Sans visuel, la vignette reste en place (fond de la classe) pour garder l'alignement des lignes.
+    const img = $('[data-champ="image"], .devis-recap_image', el)
+    if (img) {
+      img.removeAttribute('srcset'); img.removeAttribute('sizes'); img.alt = ''
+      if (l.image) img.src = l.image; else img.removeAttribute('src')
+    }
     const modifier = $('[data-action="modifier"]', el)
     if (modifier) { modifier.setAttribute('href', PAGE_CONFIGURATEUR); montrer(modifier, l.cle === 'kit') }
     montrer($('[data-bloc="quantite"]', el), l.type === 'element')

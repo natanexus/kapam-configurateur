@@ -78,7 +78,7 @@ export const idMontage = (slug) => `montage:${slug}`
 /** La pose en atelier d'un kit, telle qu'elle entre dans la liste. */
 export function elementMontage(fiche, paliers, win = null, url = null) {
   const slug = fiche.dataset.slug || ''
-  return { id: idMontage(slug), nom: 'Montage en atelier Kapam', detail: `Pour le ${texte(fiche.querySelector('h1'))}`, prix: prixPose(prixDeFiche(fiche, win), paliers), image: null, url }
+  return { id: idMontage(slug), nom: 'Montage en atelier Kapam', detail: `Pour le ${texte(fiche.querySelector('h1'))}`, prix: prixPose(prixDeFiche(fiche, win), paliers), image: image(fiche.querySelector('img')), url }
 }
 
 /** Éléments d'une fiche kit : le kit, puis la pose en atelier si la case est cochée. */
