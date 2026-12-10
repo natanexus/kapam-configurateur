@@ -105,10 +105,6 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
     declencheur = null
   }
 
-  /** Après un ajout, le drawer s'ouvre, sauf si la pop-up du premier ajout (#devis-onboarding) vient de s'afficher :
-   *  son script pose la classe sur <html> en écoutant « kapam:devis », donc avant ce test. */
-  const ouvrirApresAjout = (source) => { if (!html.classList.contains('devis-onboarding-visible')) ouvrir(source) }
-
   // Phase de capture : le bouton est un lien « # », et site.js écoute aussi les boutons de la nav.
   const surClic = (ev) => {
     const cible = ev.target instanceof doc.defaultView.Element ? ev.target : null
@@ -120,13 +116,13 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
       // Sur une carte de la boutique, le bouton n'a pas besoin de ses propres attributs : la carte les porte.
       const b = elementDuBouton(ajout), carte = ajout.closest('[data-carte]'), c = carte ? elementDeCarte(carte) : {}
       liste.ajouter({ ...b, id: b.id || c.id, nom: b.nom || c.nom, prix: b.prix ?? c.prix, image: b.image || c.image })
-      ouvrirApresAjout(ajout)
+      // Le drawer ne s'ouvre pas : le compteur de la nav signale l'ajout (décision de Nathan, 10/12).
       return
     }
     const f = cible?.closest('[data-fiche="kit"]')
     if (!f) return
     // Le bouton d'envoi du formulaire de sélection : rien n'est envoyé, on ajoute à la liste.
-    if (cible.closest('form [type="submit"]')) { ev.preventDefault(); ev.stopImmediatePropagation(); ajouterFiche(f, cible); return }
+    if (cible.closest('form [type="submit"]')) { ev.preventDefault(); ev.stopImmediatePropagation(); ajouterFiche(f); return }
     // La case « montage en atelier » : se coche ici si aucun autre script ne l'a fait, puis suit la liste.
     const pose = cible.closest('[data-montage]')
     if (pose) {
@@ -155,9 +151,8 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
   }
   let paliers = null
   const chemin = () => win.location?.pathname ?? null
-  const ajouterFiche = (f, source) => {
+  const ajouterFiche = (f) => {
     for (const x of elementsDeFiche(f, chemin(), { paliers, win })) if (!(x.id.startsWith('montage:') && liste.lignes().some((l) => l.id === x.id))) liste.ajouter(x)
-    ouvrirApresAjout(source)
   }
   /** Prix de la pose à côté de la case : « + 1 850 € ». */
   function afficherPose(f) {
@@ -183,7 +178,7 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
     const f = ev.target?.closest?.('[data-fiche="kit"]')
     if (!f) return
     ev.preventDefault(); ev.stopImmediatePropagation()
-    ajouterFiche(f, ev.submitter ?? null)
+    ajouterFiche(f)
   }
   win?.addEventListener('submit', surEnvoi, true)
 

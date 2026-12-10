@@ -135,7 +135,7 @@ describe('nav et drawer', () => {
     configurer(resume(), 'vw-t6')
     const { recap, racine } = monter()
     clic('#ajout')
-    expect(recap.ouvert()).toBe(true)
+    expect(recap.ouvert()).toBe(false); recap.ouvrir()
     expect(chargerElements()[0]).toMatchObject({ id: 'pack-led', prix: 79, quantite: 1 })
     const l = () => racine.querySelector('[data-ligne="element:pack-led"]')
     expect(l().querySelector('[data-bloc="alerte"]').hidden).toBe(false)

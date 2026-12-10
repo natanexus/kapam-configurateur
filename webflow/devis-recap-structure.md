@@ -68,6 +68,6 @@ Le script pose sur chaque ligne `data-ligne="kit" | "montage" | "element:<id>"` 
 - **Case montage** `[data-montage="atelier"]` : le script pose `aria-pressed` et la classe `selectionne` sur `.fiche-kit_case`, et écrit le prix de la pose dans `[data-champ="prix-montage"]` (« + 1 850 € »). Ce prix vient des paliers du CMS (variantes « Palier de prix » de l'option `montage-atelier`), lus une fois par session dans la page `/configurateur`, selon le prix du kit affiché. Case cochée : la ligne « Montage en atelier Kapam » entre dans le devis avec le kit ; si le kit y est déjà, elle entre ou sort au clic.
 - Les deux groupes de boutons radio de la fiche portent le même nom dans Webflow : le script les sépare au chargement.
 
-## Pop-up du premier ajout
+## Après un ajout
 
-Si `<html>` porte la classe `devis-onboarding-visible` au moment d'un ajout (posée par le script de `#devis-onboarding` en écoutant `kapam:devis`), le drawer ne s'ouvre pas : la pop-up prend le relais, son bouton `[data-devis-recap-ouvrir]` ouvre le drawer.
+Le drawer ne s'ouvre pas après un ajout (bouton `[data-devis-ajouter]` ou fiche kit) : le compteur de la nav se met à jour et l'événement `kapam:devis` part. Le drawer s'ouvre seulement par `#btn-nav-devis-number` et `[data-devis-recap-ouvrir]`.
