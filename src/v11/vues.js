@@ -379,6 +379,9 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     for (const s of $$('[data-vue]', racine)) montrer(s, s.dataset.vue === e)
     montrer($('[data-zone="parcours"]', racine), i < 3)
     montrer($('[data-zone="contact"]', racine), i >= 3)
+    // Mobile : le visuel passe sous le panneau en 1.1, disparaît en 1.2, revient en tête en 2.1 (styles des classes combinées dans Webflow).
+    const visuel = $('[data-zone="visuel"]', racine)
+    visuel?.classList.toggle('vue-12', i === 1); visuel?.classList.toggle('vue-21', i === 2)
     const etape = $(`[data-etape="${e}"]`, racine)
     const titre = $('[data-titre]', racine), chapo = $('[data-chapo]', racine)
     if (titre && etape?.dataset.titreEtape) { titre.textContent = etape.dataset.titreEtape; titre.classList.toggle('compact', i === 2) }

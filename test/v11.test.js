@@ -322,6 +322,16 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(app.etat().ui.groupe).toBe('recap')
   })
 
+  it('mobile : le visuel porte la classe de l\'étape (vue-12, vue-21)', () => {
+    const v = $('[data-zone="visuel"]')
+    app.modifier((e) => { e.etape = 0 })
+    expect([v.classList.contains('vue-12'), v.classList.contains('vue-21')]).toEqual([false, false])
+    app.modifier((e) => { e.etape = 1; e.marque = cat.vehicules[0].marque })
+    expect([v.classList.contains('vue-12'), v.classList.contains('vue-21')]).toEqual([true, false])
+    kitEtFinition()
+    expect([v.classList.contains('vue-12'), v.classList.contains('vue-21')]).toEqual([false, true])
+  })
+
   it('PDF : la feuille d\'impression reprend le récapitulatif sans ses boutons, avec la mention de prix', () => {
     kitEtFinition()
     const appels = []

@@ -9,4 +9,6 @@
   [data-config="v11"] .bloque { cursor: not-allowed; }
   /* Fond des modales (dialog natif). */
   [data-config="v11"] dialog::backdrop { background: rgba(12, 10, 9, 0.5); }
+  /* Tablette et mobile : base de texte à 16 px sur cette page (la base fluide du site descend à ~10 px et rend le configurateur illisible). */
+  @media screen and (max-width: 991px) { html { font-size: 16px !important; } }
 </style>
