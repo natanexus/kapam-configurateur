@@ -105,6 +105,10 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
     declencheur = null
   }
 
+  /** Après un ajout, le drawer s'ouvre, sauf si la pop-up du premier ajout (#devis-onboarding) vient de s'afficher :
+   *  son script pose la classe sur <html> en écoutant « kapam:devis », donc avant ce test. */
+  const ouvrirApresAjout = (source) => { if (!html.classList.contains('devis-onboarding-visible')) ouvrir(source) }
+
   // Phase de capture : le bouton est un lien « # », et site.js écoute aussi les boutons de la nav.
   const surClic = (ev) => {
     const cible = ev.target instanceof doc.defaultView.Element ? ev.target : null
@@ -116,7 +120,7 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
       // Sur une carte de la boutique, le bouton n'a pas besoin de ses propres attributs : la carte les porte.
       const b = elementDuBouton(ajout), carte = ajout.closest('[data-carte]'), c = carte ? elementDeCarte(carte) : {}
       liste.ajouter({ ...b, id: b.id || c.id, nom: b.nom || c.nom, prix: b.prix ?? c.prix, image: b.image || c.image })
-      ouvrir(ajout)
+      ouvrirApresAjout(ajout)
       return
     }
     const f = cible?.closest('[data-fiche="kit"]')
@@ -153,7 +157,7 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
   const chemin = () => win.location?.pathname ?? null
   const ajouterFiche = (f, source) => {
     for (const x of elementsDeFiche(f, chemin(), { paliers, win })) if (!(x.id.startsWith('montage:') && liste.lignes().some((l) => l.id === x.id))) liste.ajouter(x)
-    ouvrir(source)
+    ouvrirApresAjout(source)
   }
   /** Prix de la pose à côté de la case : « + 1 850 € ». */
   function afficherPose(f) {

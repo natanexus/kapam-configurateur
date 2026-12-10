@@ -64,6 +64,17 @@ describe('carte de la boutique', () => {
     clic(document.getElementById('ajout-carte'))
     expect(liste.lignes()[0].quantite).toBe(2)
   })
+  it('le drawer reste fermé quand la pop-up du premier ajout s\'affiche', () => {
+    const { liste, recap } = monter(CARTE)
+    const poser = () => document.documentElement.classList.add('devis-onboarding-visible')
+    window.addEventListener('kapam:devis', poser)
+    clic(document.getElementById('ajout-carte'))
+    window.removeEventListener('kapam:devis', poser)
+    expect(liste.lignes()).toHaveLength(1); expect(recap.ouvert()).toBe(false)
+    document.documentElement.classList.remove('devis-onboarding-visible')
+    clic(document.getElementById('ajout-carte'))
+    expect(recap.ouvert()).toBe(true)
+  })
 })
 
 describe('fiche kit', () => {

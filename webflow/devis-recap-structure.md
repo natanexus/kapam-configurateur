@@ -67,3 +67,7 @@ Le script pose sur chaque ligne `data-ligne="kit" | "montage" | "element:<id>"` 
 - **Fiche kit** (`[data-fiche="kit"]`, `data-slug`) : le bouton d'envoi du formulaire de sélection (« Ajouter à mon devis ») ajoute le kit avec les choix du script de la fiche (`window.kapamFiche.choix()` : finition, stratifié, housses, prix) ; sans ce script, les boutons radio cochés et `[data-champ="prix-mini"]`. Rien n'est envoyé. Webflow désactive ce bouton (contrôle anti-robot du formulaire) : le script le réactive.
 - **Case montage** `[data-montage="atelier"]` : le script pose `aria-pressed` et la classe `selectionne` sur `.fiche-kit_case`, et écrit le prix de la pose dans `[data-champ="prix-montage"]` (« + 1 850 € »). Ce prix vient des paliers du CMS (variantes « Palier de prix » de l'option `montage-atelier`), lus une fois par session dans la page `/configurateur`, selon le prix du kit affiché. Case cochée : la ligne « Montage en atelier Kapam » entre dans le devis avec le kit ; si le kit y est déjà, elle entre ou sort au clic.
 - Les deux groupes de boutons radio de la fiche portent le même nom dans Webflow : le script les sépare au chargement.
+
+## Pop-up du premier ajout
+
+Si `<html>` porte la classe `devis-onboarding-visible` au moment d'un ajout (posée par le script de `#devis-onboarding` en écoutant `kapam:devis`), le drawer ne s'ouvre pas : la pop-up prend le relais, son bouton `[data-devis-recap-ouvrir]` ouvre le drawer.
