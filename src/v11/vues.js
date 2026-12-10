@@ -842,6 +842,11 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (champDelai) { if (!avecDelai) champDelai.value = ''; else if (etat.coordonnees?.delai && !champDelai.value) champDelai.value = etat.coordonnees.delai }
     texte(racine, 'label-mot', type === 'conseil' ? 'Votre usage, votre budget, vos questions (optionnel)' : 'Quelque chose à préciser sur votre projet ? (optionnel)')
     for (const el of $$('[data-zone="contact"] [data-champ="compteur"]', racine)) montrer(el, false)
+    // Libellé masqué (classe cfg-cache dans Webflow) : son texte sert de texte d'aide dans le champ.
+    for (const l of $$('[data-zone="contact"] label.cfg-cache[for]', racine)) {
+      const champ = doc.getElementById(l.getAttribute('for'))
+      if (champ && 'placeholder' in champ) champ.placeholder = l.textContent.trim()
+    }
     const x = v(), l = R.longueur(etat, cat)
     const nomComplet = x ? `${nomVehicule(x)}${l && l.gabarit !== 'sans-objet' ? ' · ' + l.etiquette : ''}` : ''
     const lignes = [['Type de demande', TEXTES.demandes[type]], ['Situation', TEXTES.situations[etat.situation] ?? 'non renseignée']]
@@ -881,8 +886,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     r.classList.toggle('ouvert', resumeOuvert); r.setAttribute('aria-hidden', String(!resumeOuvert))
     $('[data-action="detail"]', racine)?.setAttribute('aria-expanded', String(resumeOuvert))
     for (const t of $$('[data-champ="total"]', r)) t.textContent = eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : '')
-    const k = R.kit(etat, cat), vis = $('[data-champ="visuel-kit"]', r)
-    if (vis) { image(vis, k?.visuel, '', 'contain'); montrer(vis, !!k?.visuel) }
+    const k = R.kit(etat, cat)
+    for (const vis of $$('[data-champ="visuel-kit"]', racine)) { image(vis, k?.visuel, '', 'contain'); montrer(vis, !!k?.visuel) }
   }
 
   function rendreVolet() {

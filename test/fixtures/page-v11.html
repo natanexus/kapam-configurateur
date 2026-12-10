@@ -480,7 +480,7 @@
           <form class="contact_form" id="demande-devis">
             <div class="config_deux" data-zone="ligne-nom">
               <div class="form_field-wrapper">
-                <label class="form_field-label">
+                <label class="form_field-label cfg-cache" for="prenom">
                   Prénom
                 </label>
                 <input class="form_input" id="prenom" data-coord="prenom" autocomplete="given-name">
@@ -534,7 +534,7 @@
               <select class="form_input" id="delai" name="Disponibilité du véhicule" data-coord="delai"><option value="">Choisir…</option><option value="Dans le mois">Dans le mois</option><option value="D'ici 3 mois">D'ici 3 mois</option></select>
             </div>
             <div class="form_field-wrapper">
-              <label class="form_field-label" data-champ="label-mot">
+              <label class="form_field-label cfg-cache" for="message" data-champ="label-mot">
                 Quelque chose à préciser sur votre projet ? (optionnel)
               </label>
               <textarea class="form_input" id="message" data-coord="mot">
@@ -618,6 +618,8 @@
         <div class="config_eyebrow">
           Votre demande
         </div>
+        <div class="cfg_contact-visuel" data-champ="visuel-kit"></div>
+        <a href="#" class="cfg_contact-detail" data-action="detail"><span>Voir le détail de ma configuration</span></a>
         <div class="config_recap" data-liste="resume-demande">
         </div>
         <div class="config_recap" data-liste="recap">

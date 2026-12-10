@@ -399,6 +399,10 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     app.allerA(3)
     expect($('[data-bloc="delai"]').classList.contains('masque')).toBe(false)
     expect($('[data-champ="label-mot"]').textContent).toContain('Quelque chose à préciser')
+    // Libellés masqués : leur texte passe en texte d'aide du champ ; le visuel du kit s'affiche dans le récapitulatif.
+    expect($('#prenom').placeholder).toBe('Prénom')
+    expect($('#message').placeholder).toContain('Quelque chose à préciser')
+    expect($('[data-zone="contact"] [data-champ="visuel-kit"]')).toBeTruthy()
     app.modifier((e) => { e.situation = 'je-lai-deja' })
     expect($('[data-bloc="delai"]').classList.contains('masque')).toBe(true)
   })
