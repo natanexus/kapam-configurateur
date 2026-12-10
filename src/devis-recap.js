@@ -15,7 +15,8 @@
 import { TEXTES } from './config.js'
 import { euros } from './format.js'
 import { totalDevis, elementDuBouton } from './devis-liste.js'
-import { elementDeCarte, elementsDeFiche, separerGroupes } from './devis-pages.js'
+import { elementDeCarte, elementsDeFiche, elementMontage, idMontage, paliersDepuis, prixPose, prixDeFiche, separerGroupes } from './devis-pages.js'
+import { euros } from './format.js'
 
 export const SELECTEUR_NAV = '#btn-nav-devis-number'
 export const CLASSE_REMPLI = 'devis-rempli'
@@ -119,26 +120,63 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
       ouvrir(ajout)
       return
     }
-    // Fiche kit : la case « montage en atelier » se coche ici si aucun autre script ne l'a fait.
-    const pose = cible?.closest('[data-fiche="kit"] [data-montage]')
+    const f = cible?.closest('[data-fiche="kit"]')
+    if (!f) return
+    // Le bouton d'envoi du formulaire de sélection : rien n'est envoyé, on ajoute à la liste.
+    if (cible.closest('form [type="submit"]')) { ev.preventDefault(); ev.stopImmediatePropagation(); ajouterFiche(f, cible); return }
+    // La case « montage en atelier » : se coche ici si aucun autre script ne l'a fait, puis suit la liste.
+    const pose = cible.closest('[data-montage]')
     if (pose) {
       const avant = pose.getAttribute('aria-pressed')
-      doc.defaultView.setTimeout(() => { if (pose.getAttribute('aria-pressed') === avant) pose.setAttribute('aria-pressed', avant === 'true' ? 'false' : 'true') }, 0)
+      win.setTimeout(() => {
+        if (pose.getAttribute('aria-pressed') === avant) pose.setAttribute('aria-pressed', avant === 'true' ? 'false' : 'true')
+        const coche = pose.getAttribute('aria-pressed') === 'true', slug = f.dataset.slug || ''
+        // Kit déjà dans la liste : la pose y entre ou en sort tout de suite. Sinon elle suivra le kit.
+        if (!coche) liste.retirer(`element:${idMontage(slug)}`)
+        else if (liste.lignes().some((l) => l.id?.startsWith(`kit:${slug}`)) && !liste.lignes().some((l) => l.id === idMontage(slug))) liste.ajouter(elementMontage(f, paliers, win, chemin()))
+      }, 0)
+      return
     }
+    // Un choix de finition ou de tissu change le prix du kit, donc le palier de la pose.
+    win.setTimeout(() => afficherPose(f), 50)
   }
-  doc.defaultView?.addEventListener('click', surClic, true)
+  const win = doc.defaultView
+  win?.addEventListener('click', surClic, true)
 
-  // Fiche kit : « Ajouter à mon devis » est le bouton d'envoi du formulaire de sélection. Rien n'est envoyé.
+  /* ---- fiche kit ---- */
+  let paliers = null
+  const chemin = () => win.location?.pathname ?? null
+  const ajouterFiche = (f, source) => {
+    for (const x of elementsDeFiche(f, chemin(), { paliers, win })) if (!(x.id.startsWith('montage:') && liste.lignes().some((l) => l.id === x.id))) liste.ajouter(x)
+    ouvrir(source)
+  }
+  /** Prix de la pose à côté de la case : « + 1 850 € ». */
+  function afficherPose(f) {
+    const el = f.querySelector('[data-montage="atelier"] [data-champ="prix-montage"]')
+    const prix = prixPose(prixDeFiche(f, win), paliers)
+    if (el && prix !== null) el.textContent = `+ ${euros(prix)}`
+  }
   const fiche = doc.querySelector('[data-fiche="kit"]')
-  if (fiche) separerGroupes(fiche)
+  if (fiche && win) {
+    separerGroupes(fiche)
+    const pose = fiche.querySelector('[data-montage="atelier"]')
+    if (pose && liste.lignes().some((l) => l.id === idMontage(fiche.dataset.slug || ''))) pose.setAttribute('aria-pressed', 'true')
+    // Webflow désactive le bouton d'envoi tant que son contrôle anti-robot n'a pas répondu : ce formulaire n'envoie rien.
+    const bouton = fiche.querySelector('form [type="submit"]')
+    if (bouton) {
+      const activer = () => { if (bouton.disabled) bouton.disabled = false }
+      activer()
+      new win.MutationObserver(activer).observe(bouton, { attributes: true, attributeFilter: ['disabled'] })
+    }
+    chargerPaliers(doc, win).then((p) => { paliers = p; afficherPose(fiche) })
+  }
   const surEnvoi = (ev) => {
     const f = ev.target?.closest?.('[data-fiche="kit"]')
     if (!f) return
     ev.preventDefault(); ev.stopImmediatePropagation()
-    for (const x of elementsDeFiche(f, doc.defaultView.location?.pathname ?? null)) liste.ajouter(x)
-    ouvrir(ev.submitter ?? null)
+    ajouterFiche(f, ev.submitter ?? null)
   }
-  doc.defaultView?.addEventListener('submit', surEnvoi, true)
+  win?.addEventListener('submit', surEnvoi, true)
 
   racine?.addEventListener('click', (ev) => {
     if (ev.target.closest('[data-lien="comment-ca-marche"]')) { ev.preventDefault(); montrerInfo(info?.hidden ?? false); return }
@@ -185,4 +223,20 @@ export function envoyerVersFormulaire(doc, recap) {
   const w = doc.defaultView
   if (w?.kapamDevisDrawer?.ouvrir) w.kapamDevisDrawer.ouvrir()
   else w?.kapamDevis?.ouvrir?.()
+}
+
+const CLE_PALIERS = 'kapam.paliers-montage.v1'
+/** Les paliers vivent dans le CMS ; seule la page Configurateur les affiche. On la lit une fois par session. */
+async function chargerPaliers(doc, win) {
+  const ici = paliersDepuis(doc)
+  if (ici.length) return ici
+  const inf = (p) => p.map((x) => ({ ...x, max: x.max ?? Infinity }))
+  try { const c = JSON.parse(win.sessionStorage.getItem(CLE_PALIERS)); if (Array.isArray(c) && c.length) return inf(c) } catch { /* pas de cache */ }
+  try {
+    const r = await win.fetch('/configurateur')
+    if (!r.ok) return null
+    const p = paliersDepuis(new win.DOMParser().parseFromString(await r.text(), 'text/html'))
+    try { win.sessionStorage.setItem(CLE_PALIERS, JSON.stringify(p)) } catch { /* stockage indisponible */ }
+    return p.length ? p : null
+  } catch { return null }
 }

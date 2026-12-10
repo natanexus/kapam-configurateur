@@ -27,8 +27,11 @@ const FICHE = `<section data-fiche="kit" data-slug="travel"><img src="https://ex
     </div>
     <input type="submit" value="Ajouter à mon devis">
   </form>
-  <button type="button" data-montage="atelier" aria-pressed="false"><span>Ajouter le montage en atelier à mon devis</span><span data-champ="prix-montage">+ 1 200 €</span></button>
-</section>`
+  <button type="button" data-montage="atelier" aria-pressed="false"><span>Ajouter le montage en atelier à mon devis</span><span data-champ="prix-montage"></span></button>
+</section>
+<div data-item="variantes" data-option="montage-atelier" data-type="Palier de prix" data-prix-ttc="2000" data-min="6000" data-max="8000"></div>
+<div data-item="variantes" data-option="montage-atelier" data-type="Palier de prix" data-prix-ttc="1850" data-min="0" data-max="6000"></div>
+<div data-item="variantes" data-option="montage-atelier" data-type="Palier de prix" data-prix-ttc="2200" data-min="8000" data-max=""></div>`
 
 let montes = []
 function monter(html) {
@@ -83,15 +86,44 @@ describe('fiche kit', () => {
     expect(liste.lignes()[0]).toMatchObject({ titre: 'Kit Travel', detail: 'Finition Best · Tissu literie Velours', montant: 2990 })
     expect(recap.ouvert()).toBe(true)
   })
-  it('la case montage se coche et ajoute la pose en atelier', async () => {
+  it('la case montage se coche, affiche son prix et ajoute la pose en atelier avec le kit', async () => {
     const { liste } = monter(FICHE)
     const pose = document.querySelector('[data-montage]')
+    await attendre()
+    expect(pose.querySelector('[data-champ="prix-montage"]').textContent).toMatch(/^\+ 1\s850\s€$/)
     clic(pose); await attendre()
-    expect(pose.getAttribute('aria-pressed')).toBe('true')
+    expect(pose.getAttribute('aria-pressed')).toBe('true'); expect(liste.lignes()).toHaveLength(0)
     envoyer()
     expect(liste.lignes().map((l) => l.titre)).toEqual(['Kit Travel', 'Montage en atelier Kapam'])
-    expect(liste.lignes()[1]).toMatchObject({ detail: 'Pour le Kit Travel', montant: 1200 })
+    expect(liste.lignes()[1]).toMatchObject({ detail: 'Pour le Kit Travel', montant: 1850 })
+    // Kit déjà dans la liste : la case retire puis remet la pose, sans doublon.
     clic(pose); await attendre()
-    expect(pose.getAttribute('aria-pressed')).toBe('false')
+    expect(pose.getAttribute('aria-pressed')).toBe('false'); expect(liste.lignes()).toHaveLength(1)
+    clic(pose); await attendre()
+    expect(liste.lignes()).toHaveLength(2)
+    envoyer()
+    expect(liste.lignes().map((l) => l.quantite)).toEqual([2, 1])
+  })
+  it('le bouton désactivé par Webflow est réactivé et ajoute au clic ; les choix du script de la fiche priment', async () => {
+    document.body.innerHTML = ''
+    window.kapamFiche = { choix: () => ({ kit: 'travel', finition: 'Best', prix: 6540, tissu: { nom: 'Écru', gamme: 'Velours' }, stratifie: { nom: 'H852 W03', gamme: 'Basic' } }) }
+    const { liste } = monter(FICHE.replace('<input type="submit"', '<input type="submit" disabled'))
+    const bouton = document.querySelector('[type="submit"]')
+    expect(bouton.disabled).toBe(false)
+    bouton.disabled = true; await attendre()
+    expect(bouton.disabled).toBe(false)
+    clic(document.querySelector('[data-montage]')); await attendre()
+    clic(bouton)
+    delete window.kapamFiche
+    expect(liste.lignes()[0]).toMatchObject({ titre: 'Kit Travel', detail: 'Finition Best · Stratifié Basic H852 W03 · Housses Velours Écru', montant: 6540 })
+    expect(liste.lignes()[1]).toMatchObject({ titre: 'Montage en atelier Kapam', montant: 2000 })
+  })
+  it('la case reprend son état quand la pose est déjà dans la liste', async () => {
+    const { liste } = monter(FICHE)
+    clic(document.querySelector('[data-montage]')); await attendre(); envoyer()
+    for (const m of montes) m.detruire(); montes = []
+    monter(FICHE)
+    expect(document.querySelector('[data-montage]').getAttribute('aria-pressed')).toBe('true')
+    expect(liste.lignes()).toHaveLength(2)
   })
 })
