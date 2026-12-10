@@ -56,6 +56,17 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect($$('h1').length).toBe(1)
   })
 
+  it('1.1 : tuile marque avec la photo d’un véhicule et le logo en pastille', () => {
+    const t = $('[data-liste="marques"] [data-marque]')
+    const photo = t.querySelector('[data-champ="logo"] img'), badge = t.querySelector('[data-champ="badge"]')
+    expect(photo.src).toMatch(/\.webp$/)
+    expect(photo.style.objectFit).toBe('cover')
+    expect(badge.querySelector('img').src).toMatch(/\.svg$/)
+    expect(visible(badge)).toBe(true)
+    const libre = $('[data-liste="marques"] [data-action="ouvrir-hors-liste"]')
+    if (libre) expect(visible(libre.querySelector('[data-champ="badge"]'))).toBe(false)
+  })
+
   it('1.2 : un geste choisit modèle et longueur, puis 2.1', () => {
     clic('[data-liste="marques"] [data-marque="renault"]')
     expect(etapes()).toEqual(['1.2'])

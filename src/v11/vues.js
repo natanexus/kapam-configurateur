@@ -396,8 +396,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       const c = gab('marque'), n = actifs.filter((x) => x.marque === m.slug).length
       c.dataset.marque = m.slug
       texte(c, 'nom', m.nom); texte(c, 'nombre', pluriel(n, 'modèle'))
-      const logo = $('[data-champ="logo"]', c)
-      if (m.logo) image(logo, m.logo, m.nom, 'contain'); else if (logo) logo.textContent = m.nom
+      visuelTuile(c, { photo: photoMarque(m.slug), logo: m.logo, nom: m.nom })
       etatChoix(c, { selectionne: etat.marque === m.slug })
       return c
     }))
@@ -408,6 +407,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       t.dataset.action = 'ouvrir-hors-liste'
       texte(t, 'nom', "Mon véhicule n'est pas dans la liste"); texte(t, 'nombre', 'On étudie votre véhicule')
       const logo = $('[data-champ="logo"]', t); if (logo) logo.textContent = '?'
+      montrer($('[data-champ="badge"]', t), false)
       etatChoix(t, { selectionne: !!etat.horsListe })
       liste('marques').append(t)
     }
@@ -425,8 +425,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       const c = gab('marque')
       c.dataset.reco = x.slug
       texte(c, 'nom', nomVehicule(x)); texte(c, 'nombre', RECOMMANDES[x.slug] ?? kitsDe(x))
-      const visuel = $('[data-champ="logo"]', c), logo = cat.par.marques.get(x.marque)?.logo
-      if (x.photo) image(visuel, x.photo, nomVehicule(x), 'cover'); else if (logo) image(visuel, logo, nomVehicule(x), 'contain')
+      visuelTuile(c, { photo: x.photo, logo: cat.par.marques.get(x.marque)?.logo, nom: nomVehicule(x) })
       return c
     }))
     const conseil = $('[data-bloc="conseil"]', racine)
@@ -438,6 +437,23 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   function majLibre() {
     const l = etat.vehiculeLibre ?? {}, b = $('[data-action="demande-sur-mesure"]', racine)
     if (b) etatChoix(b, { bloque: !(l.marque?.trim() && l.modele?.trim()) })
+  }
+
+  // Tuile marque : photo d'un véhicule de la marque dans le visuel, logo en pastille par-dessus.
+  // Sans photo (ou sans pastille dans le gabarit), le logo reste seul au centre du visuel.
+  function visuelTuile(c, { photo, logo, nom }) {
+    const visuel = $('[data-champ="logo"]', c), badge = $('[data-champ="badge"]', c)
+    const pastille = !!(photo && logo && badge)
+    montrer(badge, pastille)
+    if (pastille) {
+      const i = doc.createElement('img')
+      Object.assign(i.style, { width: '4rem', height: '1rem', objectFit: 'contain', display: 'block' })
+      i.src = logo; i.alt = ''; i.loading = 'lazy'; i.decoding = 'async'
+      badge.replaceChildren(i)
+    }
+    if (photo) image(visuel, photo, nom, 'cover')
+    else if (logo) image(visuel, logo, nom, 'contain')
+    else if (visuel) visuel.textContent = nom
   }
 
   function photoMarque(slug) {

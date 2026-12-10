@@ -80,7 +80,7 @@ export function versCms(p) {
 
   const vehicules = p.vehicules.filter((v) => v.statut !== 'Retiré')
   return {
-    marques: [...new Set(vehicules.map((v) => v.marque))].map((nom, i) => ({ slug: slugifier(nom), nom, ordre: i + 1 })),
+    marques: [...new Set(vehicules.map((v) => v.marque))].map((nom, i) => ({ slug: slugifier(nom), nom, ordre: i + 1, logo: `https://cdn.example/logos/${slugifier(nom)}.svg` })),
     plateformes: Object.entries(PLATEFORMES).map(([nom, slug]) => ({ slug, nom })),
     groupes: [
       { slug: 'x82', nom: 'Renault X82' },
