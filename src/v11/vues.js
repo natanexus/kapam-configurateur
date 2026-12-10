@@ -1096,6 +1096,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
   /* ---------------------------------------------------------------- rendu --- */
 
+  let recu = false
   function rendre() {
     etat.ui ??= {}; etat.ui.groupe ??= 'kit'; etat.packs ??= {}; etat.coordonnees ??= {}
     if (etat.etape === 1 && !etat.marque && !etat.demande) etat.etape = 0
@@ -1106,7 +1107,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const d = R.devis(etat, cat)
     etat.resume = d.lignes.length ? { recap: recapTexte(d), total: d.total, vehicule: v() ? nomVehicule(v()) : null,
       devis: resumePourListe(d, { vehicule: v() ? nomVehicule(v()) : null, image: R.kit(etat, cat)?.visuel ?? null, imageMontage: R.optMontage(cat)?.visuel ?? null }) } : null
-    sauver(etat)
+    if (!recu) sauver(etat)                                     // un état reçu d'un autre onglet n'est pas réécrit : sinon deux onglets se répondent sans fin
     const focus = cleFocus(doc.activeElement)
     rendreEtapes(); rendre11(); rendre12(); rendre21(d); rendre31(d); rendreBarre(d); rendreVolet()
     if (etat.etape === 2) { poserLexique($('[data-etape="2.1"]', racine)); poserLexique($('[data-zone="volet"]', racine)) }
@@ -1426,6 +1427,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     rendre,
     etat: () => etat,
     remplacer(e) { etat = e; rendre() },
+    /** État venu d'un autre onglet (événement « storage ») : affiché sans être enregistré de nouveau. */
+    recevoir(e) { etat = e; recu = true; try { rendre() } finally { recu = false } },
     modifier(fn) { fn(etat); rendre() },
     allerA,
     ouvrirGroupe,

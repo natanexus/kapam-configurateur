@@ -242,6 +242,20 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(presents.length / cites.length).toBeGreaterThan(0.8)
   })
 
+  it('un état reçu d\'un autre onglet est affiché sans être réécrit (sinon deux onglets se répondent sans fin)', () => {
+    let ecritures = 0
+    document.body.innerHTML = PAGE
+    const a = creerApp({ document, catalogue: cat, etat: { ...R.etatVide(), v: 11 }, sauver: () => { ecritures++ } })
+    a.rendre()
+    const n = ecritures
+    expect(n).toBeGreaterThan(0)
+    a.recevoir({ ...R.etatVide(), v: 11, etape: 1, marque: 'renault' })
+    expect(ecritures).toBe(n)
+    expect(a.etat().marque).toBe('renault')
+    a.remplacer({ ...a.etat() })
+    expect(ecritures).toBe(n + 1)
+  })
+
   /** Pose une configuration complète (véhicule, longueur, kit, première finition chiffrée) et rend le devis. */
   function configurer(x, l, kit) {
     const fin = cat.finitions.find((f) => { const p = R.prixKit({ ...R.etatVide(), vehicule: x.slug, longueur: l.slug, kit }, cat, kit, f.slug); return p && R.num(p.prix) })

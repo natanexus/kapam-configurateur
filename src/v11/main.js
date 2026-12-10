@@ -31,7 +31,7 @@ function demarrer() {
   if (nuanciersCms) catalogue.nuanciers = nuanciersCms
   else catalogue.nuanciersEnAttente = true      // repli sur le fichier : ne pas juger les gammes et décors enregistrés avant de l'avoir
   const app = creerApp({ document, catalogue, etat: etat0, sauver, effacer })
-  surChangement((e) => app.remplacer(migrer(e)))
+  surChangement((e) => app.recevoir(migrer(e)))
   // ?formule=atelier ou ?formule=kit : présélection depuis les pages Formule.
   const formule = new URLSearchParams(location.search).get('formule')
   if (formule === 'atelier' || formule === 'kit') app.modifier((e) => { e.montage = formule === 'atelier' ? 'atelier' : 'soi-meme' })
