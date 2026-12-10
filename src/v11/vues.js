@@ -887,7 +887,11 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     $('[data-action="detail"]', racine)?.setAttribute('aria-expanded', String(resumeOuvert))
     for (const t of $$('[data-champ="total"]', r)) t.textContent = eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : '')
     const k = R.kit(etat, cat)
-    for (const vis of $$('[data-champ="visuel-kit"]', racine)) { image(vis, k?.visuel, '', 'contain'); montrer(vis, !!k?.visuel) }
+    // Volet Résumé : visuel entier (contain). Étape Coordonnées : il remplit son cadre (cover), ou selon data-ajustement.
+    for (const vis of $$('[data-champ="visuel-kit"]', racine)) {
+      image(vis, k?.visuel, '', vis.dataset.ajustement ?? (vis.closest('[data-zone="contact"]') ? 'cover' : 'contain'))
+      montrer(vis, !!k?.visuel)
+    }
   }
 
   function rendreVolet() {

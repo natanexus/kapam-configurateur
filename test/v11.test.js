@@ -403,6 +403,8 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect($('#prenom').placeholder).toBe('Prénom')
     expect($('#message').placeholder).toContain('Quelque chose à préciser')
     expect($('[data-zone="contact"] [data-champ="visuel-kit"]')).toBeTruthy()
+    const visuel = $('[data-zone="contact"] [data-champ="visuel-kit"] img')
+    if (visuel) { expect(visuel.style.objectFit).toBe('cover'); expect(visuel.style.width).toBe('100%'); expect(visuel.style.height).toBe('100%') }
     app.modifier((e) => { e.situation = 'je-lai-deja' })
     expect($('[data-bloc="delai"]').classList.contains('masque')).toBe(true)
   })
