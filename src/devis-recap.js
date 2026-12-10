@@ -13,10 +13,8 @@
  *     [data-bloc="info-devis"]                ← la pop-up (dans la carte du drawer), fermée par [data-action="fermer-info"]
  */
 import { TEXTES } from './config.js'
-import { euros } from './format.js'
 import { totalDevis, elementDuBouton } from './devis-liste.js'
 import { elementDeCarte, elementsDeFiche, elementMontage, idMontage, paliersDepuis, prixPose, prixDeFiche, separerGroupes } from './devis-pages.js'
-import { euros } from './format.js'
 
 export const SELECTEUR_NAV = '#btn-nav-devis-number'
 export const CLASSE_REMPLI = 'devis-rempli'
