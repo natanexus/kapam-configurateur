@@ -27,7 +27,7 @@ const FICHE = `<section data-fiche="kit" data-slug="travel"><img src="https://ex
     </div>
     <input type="submit" value="Ajouter à mon devis">
   </form>
-  <button type="button" data-montage="atelier" aria-pressed="false"><span>Ajouter le montage en atelier à mon devis</span><span data-champ="prix-montage"></span></button>
+  <button type="button" data-montage="atelier" aria-pressed="false"><span class="fiche-kit_case"></span><span>Ajouter le montage en atelier à mon devis</span><span data-champ="prix-montage"></span></button>
 </section>
 <div data-item="variantes" data-option="montage-atelier" data-type="Palier de prix" data-prix-ttc="2000" data-min="6000" data-max="8000"></div>
 <div data-item="variantes" data-option="montage-atelier" data-type="Palier de prix" data-prix-ttc="1850" data-min="0" data-max="6000"></div>
@@ -93,6 +93,7 @@ describe('fiche kit', () => {
     expect(pose.querySelector('[data-champ="prix-montage"]').textContent).toMatch(/^\+ 1\s850\s€$/)
     clic(pose); await attendre()
     expect(pose.getAttribute('aria-pressed')).toBe('true'); expect(liste.lignes()).toHaveLength(0)
+    expect(pose.querySelector('.fiche-kit_case').classList.contains('selectionne')).toBe(true)
     envoyer()
     expect(liste.lignes().map((l) => l.titre)).toEqual(['Kit Travel', 'Montage en atelier Kapam'])
     expect(liste.lignes()[1]).toMatchObject({ detail: 'Pour le Kit Travel', montant: 1850 })

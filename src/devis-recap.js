@@ -130,6 +130,7 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
       win.setTimeout(() => {
         if (pose.getAttribute('aria-pressed') === avant) pose.setAttribute('aria-pressed', avant === 'true' ? 'false' : 'true')
         const coche = pose.getAttribute('aria-pressed') === 'true', slug = f.dataset.slug || ''
+        cocher(pose, coche)
         // Kit déjà dans la liste : la pose y entre ou en sort tout de suite. Sinon elle suivra le kit.
         if (!coche) liste.retirer(`element:${idMontage(slug)}`)
         else if (liste.lignes().some((l) => l.id?.startsWith(`kit:${slug}`)) && !liste.lignes().some((l) => l.id === idMontage(slug))) liste.ajouter(elementMontage(f, paliers, win, chemin()))
@@ -143,6 +144,11 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
   win?.addEventListener('click', surClic, true)
 
   /* ---- fiche kit ---- */
+  /** État de la case : aria-pressed pour les lecteurs d'écran, classe « selectionne » pour le style Webflow. */
+  const cocher = (pose, oui) => {
+    pose.setAttribute('aria-pressed', oui ? 'true' : 'false')
+    pose.querySelector('.fiche-kit_case')?.classList.toggle('selectionne', oui)
+  }
   let paliers = null
   const chemin = () => win.location?.pathname ?? null
   const ajouterFiche = (f, source) => {
@@ -159,7 +165,7 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
   if (fiche && win) {
     separerGroupes(fiche)
     const pose = fiche.querySelector('[data-montage="atelier"]')
-    if (pose && liste.lignes().some((l) => l.id === idMontage(fiche.dataset.slug || ''))) pose.setAttribute('aria-pressed', 'true')
+    if (pose) cocher(pose, pose.getAttribute('aria-pressed') === 'true' || liste.lignes().some((l) => l.id === idMontage(fiche.dataset.slug || '')))
     // Webflow désactive le bouton d'envoi tant que son contrôle anti-robot n'a pas répondu : ce formulaire n'envoie rien.
     const bouton = fiche.querySelector('form [type="submit"]')
     if (bouton) {
