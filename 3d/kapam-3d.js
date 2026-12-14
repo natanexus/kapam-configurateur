@@ -1503,10 +1503,15 @@ function charger(url){ return fetch(BASE3D + url).then(function(r){ if(!r.ok) th
 var INDEX = null, MOD_ID = null, MOD = null, DEMANDE = null, JETON = 0, TEX_PRET = null;
 TEX_PRET = charger("tex/textures.json").then(function(r){ return r.json(); }).then(function(tx){
   Object.keys(tx).forEach(function(k){
-    var d = tx[k];
-    var c = texUrl(d.img, true, function(){ BASE[k].pret = true; reappliquer(); });
-    BASE[k] = { tex:c.tex, img:c.img, sx:d.sx, sy:d.sy, moy:d.moy, pret:false,
-                nrm:d.nrm ? texUrl(d.nrm, false).tex : null, rgh:d.rgh ? texUrl(d.rgh, false).tex : null, ns:NS_BASE[k] || 0.6 };
+    var d = tx[k], b = null;   // chargée à la première utilisation (option ou décor choisi), pas toutes d'un coup
+    Object.defineProperty(BASE, k, { enumerable:true, configurable:true, get:function(){
+      if(!b){
+        var c = texUrl(d.img, true, function(){ b.pret = true; reappliquer(); });
+        b = { tex:c.tex, img:c.img, sx:d.sx, sy:d.sy, moy:d.moy, pret:false,
+              nrm:d.nrm ? texUrl(d.nrm, false).tex : null, rgh:d.rgh ? texUrl(d.rgh, false).tex : null, ns:NS_BASE[k] || 0.6 };
+      }
+      return b;
+    } });
   });
 });
 var INDEX_PRET = charger("modeles/index.json").then(function(r){ return r.json(); }).then(function(j){ INDEX = j; })

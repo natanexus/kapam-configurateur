@@ -6,7 +6,8 @@
  * - tex/ copié ;
  * - nuanciers (bloc JSON #nuanciers de index.html) → 3d/nuanciers.json ;
  * - vendor.min.js (three.js 0.186.1) copié ;
- * - kapam-3d.js copié avec trois retouches, pour qu'il charge ses fichiers depuis le CDN et non depuis la page.
+ * - kapam-3d.js copié avec cinq retouches, pour qu'il charge ses fichiers depuis le CDN et non depuis la page.
+ *   Lancer ensuite scripts/alleger-3d.mjs (images en WebP, nuanciers.json sans base64).
  *   Le moteur de Thomas n'est pas modifié autrement : src/v11/scene3d.js fait l'adaptation avec la page Webflow.
  */
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from 'node:fs'
@@ -57,6 +58,9 @@ retouche('return charger("modeles/" + id + ".glb.b64.txt")', 'return Promise.rej
 // 4 · Aucun kit choisi (etat.sansKit) : le van seul, le mobilier du modèle chargé reste masqué.
 retouche('  if(!NOEUDS_PAR_ID || !Object.keys(NOEUDS_PAR_ID).length) relier();\n  lireEtat(); majCaisse();',
   '  var ek = etatProto(), sansKit = !!(ek && ek.sansKit);   // aucun kit choisi : le van seul, sans le mobilier\n  if(MOD) MOD.visible = !sansKit; bloc.classList.toggle("sans-kit", sansKit);\n  if(!NOEUDS_PAR_ID || !Object.keys(NOEUDS_PAR_ID).length) relier();\n  lireEtat(); majCaisse();')
+// 5 · Textures de base (tex/) chargées à la première utilisation, et non toutes au lancement.
+retouche("    var d = tx[k];\n    var c = texUrl(d.img, true, function(){ BASE[k].pret = true; reappliquer(); });\n    BASE[k] = { tex:c.tex, img:c.img, sx:d.sx, sy:d.sy, moy:d.moy, pret:false,\n                nrm:d.nrm ? texUrl(d.nrm, false).tex : null, rgh:d.rgh ? texUrl(d.rgh, false).tex : null, ns:NS_BASE[k] || 0.6 };\n",
+  "    var d = tx[k], b = null;   // chargée à la première utilisation (option ou décor choisi), pas toutes d'un coup\n    Object.defineProperty(BASE, k, { enumerable:true, configurable:true, get:function(){\n      if(!b){\n        var c = texUrl(d.img, true, function(){ b.pret = true; reappliquer(); });\n        b = { tex:c.tex, img:c.img, sx:d.sx, sy:d.sy, moy:d.moy, pret:false,\n              nrm:d.nrm ? texUrl(d.nrm, false).tex : null, rgh:d.rgh ? texUrl(d.rgh, false).tex : null, ns:NS_BASE[k] || 0.6 };\n      }\n      return b;\n    } });\n")
 writeFileSync(join(dest, 'kapam-3d.js'), js)
 
 console.log(`3d/ prêt : ${readdirSync(join(dest, 'modeles')).filter((f) => f.endsWith('.glb')).length} modèles, ${(octets / 1e6).toFixed(1)} Mo de GLB.`)

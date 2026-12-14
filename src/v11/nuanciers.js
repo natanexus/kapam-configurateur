@@ -20,6 +20,7 @@ export function texteNuanciers(win, base = base3d(win)) {
 
 /** Image embarquée (data:) → URL d'objet, pour ne pas recopier le base64 à chaque rendu. */
 function urlImage(src, win) {
+  if (src && !/^(data:|blob:|https?:|\/)/.test(src)) return base3d(win) + src        // « nuanciers/<id>.jpg » : fichier du dossier 3d/
   if (!src || !src.startsWith('data:') || !win?.URL?.createObjectURL || !win.Blob || !win.atob) return src || ''
   try {
     const [tete, corps] = src.split(',')
