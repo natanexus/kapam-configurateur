@@ -23,6 +23,8 @@ npm run build   # dist/main.js, servi par jsDelivr (tag de version, jamais @main
 | `src/devis.js`                                                         | Modale « Demander un devis » (composant Footer, toutes les pages) : hub des formules, aide au choix, présentation, formulaires, confirmation ; `lireFormules`, `recommander`, `creerDevis` |
 | `src/devis-main.js`                                                    | Point d'entrée du code du site (`dist/site.js`) : lecture de `[data-devis-donnees]` → `creerDevis().rendre()` ; expose `window.kapamDevis` |
 | `src/boutique-main.js` | Point d'entrée des pages boutique (`dist/boutique.js`) : lecture du CMS → `indexer` → `creerBoutique().rendre()` ; expose `window.kapamBoutique` |
+| `src/recherche.js` | Recherche du site : `lireIndex`, `chercher`, `compter`, `creerPage()` (page /recherche), `creerPanneau()` (panneau de la nav), `telechargerIndex()` |
+| `src/recherche-main.js` | Point d'entrée de la recherche (`dist/recherche.js`), chargé sur toutes les pages ; expose `window.kapamRecherche` |
 | `src/main.js` | Point d'entrée : lecture du CMS → `indexer` → état → `creerApp().rendre()` ; expose `window.kapamConfigurateur` |
 | `src/3d.js`, `src/3d-correspondance.js` | Scène 3D (three.js, chunk `dist/3d.js` chargé à l'étape 2.1 si le kit a un GLB) ; pièces par objets vides `opt-<slug>`, secours par nom |
 | `scripts/` | `glb-exemple.mjs` (GLB de test), `page-test.mjs` + `fumee.mjs` (`npm run page-test` : page locale + Chromium headless) |
@@ -34,6 +36,7 @@ npm run build   # dist/main.js, servi par jsDelivr (tag de version, jamais @main
 | `test/lecture-cms.test.js` | Lecture d'un extrait HTML tel que Webflow le publie |
 | `test/devis.test.js`, `test/fixtures/devis.html`                      | Modale de devis : lecture des formules, recommandation, parcours, formulaires en cascade, configuration jointe, confirmation, mots interdits |
 | `test/boutique.test.js` | Règles de filtrage (véhicule, finition, budget, compteurs, URL) et parcours sur une page boutique réduite |
+| `test/recherche.test.js` | Recherche : index, pertinence, filtres, « charger plus », état vide, panneau et suggestions |
 | `test/fixtures/page.html`, `test/vues.test.js` | Copie structurelle de la page Webflow et parcours complet (marque → devis → confirmation) |
 
 ## Écarts volontaires avec le prototype
@@ -109,3 +112,23 @@ Drawers (résumé, détail d'option, comparateur de kits), nuanciers avec décor
 Règles : un kit est visible s'il est proposé sur le véhicule (ou l'un des véhicules de la marque) choisi, et s'il a au moins une ligne de grille dans les finitions cochées. Prix de la carte : prix exact quand véhicule + longueur + une finition sont connus, sinon le prix le plus bas de la grille dans le périmètre (sans mention « à partir de », comme sur la maquette), sinon « prix à compléter » (véhicule sans grille). Le filtre Budget compare sur ce prix et exclut les prix inconnus. Délai et Pose n'ont pas de données pour les kits : les groupes restent masqués. Les filtres sont recopiés dans l'URL (`?marque=…&modele=…&longueur=…&agencement=…&finition=…&type=…&kit=…&budget=…&tri=…&page=…&q=…`).
 
 Accessoires : un produit est visible s'il n'est pas « Imposé en atelier », si sa plateforme requise (le cas échéant) est celle du véhicule filtré, et si l'un de ses kits compatibles (le cas échéant) est proposé sur le véhicule ou la marque. Prix de la carte : le plus bas de ses déclinaisons (versions, Best, L2, VW T5) dans le périmètre filtré. La zone cachée de cette page contient Options (catégorie Accessoires, avec kits / plateformes / finitions imbriqués) et Variantes, en plus des listes communes.
+
+## Contrat avec la recherche (page /recherche et panneau de la nav)
+
+`dist/recherche.js` est chargé sur toutes les pages par un embed du composant HEADER. Les résultats sont des cartes Webflow natives posées sur la page `/recherche` (listes CMS + cartes statiques pour les pages) : le script ne fait que les trier (`order`), les masquer (`hidden`), les compter et poser leurs liens. Sur les autres pages, le panneau télécharge `/recherche` une fois et lit ses cartes.
+
+| Attribut | Rôle |
+|---|---|
+| `[data-recherche="page"]` | Racine de la page de résultats. Lit `?q=` et `?type=` |
+| `[data-recherche="panneau"] data-page="/recherche"` | Racine du panneau (dans HEADER). Classe `is-ouvert` quand il est ouvert, `recherche-ouverte` sur `<html>` |
+| `#search-btn`, `[data-recherche-ouvrir]` | Ouvrent ou ferment le panneau. `[data-recherche-fermer]` (le fond) et Échap le ferment |
+| `[data-recherche-champ]` | Champ de saisie (un dans la page, un dans le panneau) |
+| `[data-si="…"]` | Bloc affiché selon l'état. Page : `chargement`, `initial`, `resultats`, `vide`. Panneau : `initial`, `suggestions`, `aucune` |
+| `[data-resultat="kit\|accessoire\|piece\|van\|realisation\|page"]` | Carte de résultat. Enfants `[data-champ="titre"]`, `"description"`, `"ligne3"`, `"prix"` ; `data-texte` (texte cherché en plus), `data-statut` (« Retiré » et « À créer » sont ignorés) |
+| `data-slug` sur la carte + `data-base="/config-kits"` sur la liste | Adresse de la carte quand son lien n'est pas lié dans Webflow |
+| `[data-filtre-type="tout\|kit\|…"]` + `[data-champ="compteur"]` | Filtres : classe `is-actif`, masqués quand leur compte est nul |
+| `[data-champ="titre-resultats"]`, `"titre-vide"`, `"compteur-affiches"` | Textes écrits par le script |
+| `[data-bloc="charger-plus"]` + `[data-action="charger-plus"]` | Six résultats de plus par clic |
+| `[data-recherche-tag]` | Recherche fréquente : remplit le champ |
+| `[data-liste="suggestions"]` + `[data-gabarit="suggestion"]` (`[data-champ="libelle"]`) | Suggestions du panneau, quatre au plus, clonées depuis le gabarit |
+| `[data-action="voir-tout"]` (`[data-champ="voir-tout"]`), `[data-champ="aucune"]` | Lien vers la page de résultats, message sans résultat |
