@@ -155,7 +155,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     etat.options[slug] = true
     const choix = R.versionsChoix(o, etat, cat)
     if (choix.length && !choix.some((x) => x.slug === etat.versions[slug])) {
-      etat.versions[slug] = choix.slice().sort((a, b) => a.prixTtc - b.prixTtc)[0].slug
+      etat.versions[slug] = (ajoutBinaire(choix)?.defaut ?? choix.slice().sort((a, b) => a.prixTtc - b.prixTtc)[0]).slug
     }
     const cases = R.versionsCases(o, etat, cat)
     if (cases.length && !(etat.cases[slug] ?? []).length) etat.cases[slug] = cases.map((x) => x.slug)
@@ -229,7 +229,9 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const sans = choix.find((x) => /^sans\s/i.test(x.nom)), avec = choix.find((x) => /^avec\s/i.test(x.nom))
     if (!sans || !avec) return null
     const lib = avec.nom.replace(/^avec\s+/i, '')
-    return { sans, avec, lib: lib.charAt(0).toUpperCase() + lib.slice(1) }
+    // Tablettes : la charnière escamotable est comprise par défaut, on peut la retirer (retour de Thomas du 24/11, prototype v11)
+    const defaut = /charniere/.test(norm(lib)) ? avec : sans
+    return { sans, avec, defaut, lib: lib.charAt(0).toUpperCase() + lib.slice(1) }
   }
 
   function segments(o) {
@@ -244,7 +246,10 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       texteOuRien(c, 'ecart', ecart > 0 ? `+ ${euros(ecart)}` : '')
       const ajouter = $('[data-champ="ajouter"]', c), retirer = $('[data-champ="retirer"]', c)
       if (ajouter) { ajouter.dataset.version = b.avec.slug; ajouter.setAttribute('aria-label', `Ajouter : ${b.lib}`) }
-      if (retirer) { retirer.dataset.version = b.sans.slug; retirer.setAttribute('aria-label', `Retirer : ${b.lib}`) }
+      if (retirer) {
+        retirer.dataset.version = b.sans.slug; retirer.setAttribute('aria-label', `Retirer : ${b.lib}`)
+        retirer.textContent = b.defaut === b.avec && ecart > 0 ? `Retirer (− ${euros(ecart)})` : 'Retirer'
+      }
       montrer(ajouter, !pris); montrer($('[data-champ="ajoute"]', c), pris); montrer(retirer, pris)
       return [c]
     }

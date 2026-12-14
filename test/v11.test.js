@@ -136,7 +136,13 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     if (!e.options[o.slug]) app.basculerOption(o.slug)
     const ligne = () => document.querySelector(`[data-etape="2.1"] [data-option="${o.slug}"] [data-ajout]`)
     expect(ligne()).toBeTruthy()
-    expect(app.etat().versions[o.slug]).toBe(sans.slug)
+    // la charnière des tablettes est comprise par défaut ; les autres ajouts partent de la version « sans »
+    const charniere = /charni/i.test(avec.nom)
+    expect(app.etat().versions[o.slug]).toBe(charniere ? avec.slug : sans.slug)
+    if (charniere) {
+      expect(ligne().querySelector('[data-champ="retirer"]').textContent).toMatch(/^Retirer \(− /)
+      ligne().querySelector('[data-champ="retirer"]').click()
+    }
     const ajouter = ligne().querySelector('[data-champ="ajouter"]')
     const montre = (el) => !el.classList.contains('masque')      // la zone peut être repliée : on regarde l'élément seul
     expect(montre(ajouter)).toBe(true)
