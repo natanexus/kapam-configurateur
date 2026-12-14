@@ -359,7 +359,7 @@ export function creerPanneau({ racine, document, window, chargerIndex }) {
   })
 
   document.addEventListener('click', (e) => {
-    const source = e.target.closest?.('#search-btn, [data-recherche-ouvrir]')
+    const source = e.target.closest?.('#search-btn, #search-btn-mobile, [data-recherche-ouvrir]')
     if (!source) return
     e.preventDefault()
     if (estOuvert()) fermer()
@@ -367,7 +367,7 @@ export function creerPanneau({ racine, document, window, chargerIndex }) {
   })
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && estOuvert()) fermer() })
   // Le téléchargement de l'index commence dès que la souris ou le clavier approche du bouton.
-  const amorcer = (e) => { if (e.target.closest?.('#search-btn, [data-recherche-ouvrir]')) preparer() }
+  const amorcer = (e) => { if (e.target.closest?.('#search-btn, #search-btn-mobile, [data-recherche-ouvrir]')) preparer() }
   document.addEventListener('pointerover', amorcer)
   document.addEventListener('focusin', amorcer)
   window.addEventListener('pageshow', (e) => { if (e.persisted) fermer() })

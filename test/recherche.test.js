@@ -238,3 +238,13 @@ describe('texte d\'invite de secours', () => {
     expect(document.querySelector('input').getAttribute('placeholder')).toBe('Rechercher un kit…')
   })
 })
+
+describe('bouton mobile', () => {
+  it('ouvre le panneau au clic sur #search-btn-mobile', () => {
+    document.body.innerHTML = '<div id="search-btn-mobile"><span>loupe</span></div><div data-recherche="panneau"><input data-recherche-champ></div>'
+    const racine = document.querySelector('[data-recherche]')
+    creerPanneau({ racine, document, window, chargerIndex: () => [] })
+    document.querySelector('#search-btn-mobile span').dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }))
+    expect(racine.classList.contains('is-ouvert')).toBe(true)
+  })
+})

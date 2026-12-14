@@ -121,7 +121,7 @@ Accessoires : un produit est visible s'il n'est pas « Imposé en atelier », si
 |---|---|
 | `[data-recherche="page"]` | Racine de la page de résultats. Lit `?q=` et `?type=` |
 | `[data-recherche="panneau"] data-page="/recherche"` | Racine du panneau (dans HEADER). Classe `is-ouvert` quand il est ouvert, `recherche-ouverte` sur `<html>` |
-| `#search-btn`, `[data-recherche-ouvrir]` | Ouvrent ou ferment le panneau. `[data-recherche-fermer]` (le fond) et Échap le ferment |
+| `#search-btn`, `#search-btn-mobile`, `[data-recherche-ouvrir]` | Ouvrent ou ferment le panneau. `[data-recherche-fermer]` (le fond) et Échap le ferment |
 | `[data-recherche-champ]` | Champ de saisie (un dans la page, un dans le panneau) |
 | `[data-si="…"]` | Bloc affiché selon l'état. Page : `chargement`, `initial`, `resultats`, `vide`. Panneau : `initial`, `suggestions`, `aucune` |
 | `[data-resultat="kit\|accessoire\|piece\|van\|realisation\|page"]` | Carte de résultat. Enfants `[data-champ="titre"]`, `"description"`, `"ligne3"`, `"prix"` ; `data-texte` (texte cherché en plus), `data-statut` (« Retiré » et « À créer » sont ignorés) |
