@@ -842,15 +842,28 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       if (dc && g && !g.prix) out.push({ g: 'couleurs', libelle: `${lib} ${g.nom}`, detail: dc.nom, montant: 'inclus' })
     }
     if (!etat.demande && pret()) {
-      if (etat.montage === 'soi-meme') out.push({ g: 'montage', libelle: 'Préparation du fourgon', detail: 'Isolation, habillage, plafond, aérations, électricité : à faire de votre côté, avant de poser le kit.', montant: 'à votre charge' })
+      // En kit, la préparation reste au client : la ligne ouvre la rubrique Préparation intérieure, où il peut ajouter les fournitures (prototype v11).
+      if (etat.montage === 'soi-meme') out.push({ g: 'preparation', tete: true, libelle: 'Préparation du fourgon', detail: 'Isolation, habillage, plafond, aérations, électricité : à faire de votre côté, avant de poser le kit.', montant: 'à votre charge',
+        action: { libelle: 'Ajouter les fournitures Kapam ›', groupe: 'preparation', sous: 'p:isolation' } })
       if (etat.montage === 'conseil') out.push({ g: 'montage', libelle: 'Formule de montage', detail: 'Un conseiller vous aide à choisir.', montant: 'à définir' })
     }
     const ordre = GROUPES.map((g) => g.id)
-    return out.map((l, i) => ({ ...l, i })).sort((a, b) => ordre.indexOf(a.g) - ordre.indexOf(b.g) || a.i - b.i)
+    return out.map((l, i) => ({ ...l, i })).sort((a, b) => ordre.indexOf(a.g) - ordre.indexOf(b.g) || (b.tete ? 1 : 0) - (a.tete ? 1 : 0) || a.i - b.i)
   }
-  const ligneRecap = (libelle, montant, detail) => {
+  /** @param {{ libelle: string, groupe: string, sous?: string }} [action] lien vers une rubrique de l'étape 2.1 ([data-champ="action"] du gabarit, sinon créé ici) */
+  const ligneRecap = (libelle, montant, detail, action) => {
     const c = gab('recap-ligne')
     texte(c, 'libelle', libelle); texteOuRien(c, 'detail', detail); texte(c, 'montant', montant)
+    let a = $('[data-champ="action"]', c)
+    if (action && !a) {
+      a = doc.createElement('a'); a.className = 'cfg_lien-petit'; a.href = '#'; a.setAttribute('type', 'button'); a.dataset.champ = 'action'
+      $('[data-champ="libelle"]', c)?.after(' ', a)
+      accessibles(c)
+    }
+    if (a) {
+      montrer(a, !!action)
+      if (action) { a.textContent = action.libelle; a.dataset.allerGroupe = action.groupe; if (action.sous) a.dataset.sous = action.sous }
+    }
     return c
   }
   function tableDevis(d, { sections = true, sousTotaux = false, total = true } = {}) {
@@ -868,7 +881,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
         out.push(s)
       }
       courant = l.g
-      out.push(ligneRecap(l.libelle, l.montant, l.detail))
+      out.push(ligneRecap(l.libelle, l.montant, l.detail, sections ? l.action : null))
     }
     if (!total) return out      // le volet « Résumé » porte le total dans son pied
     const t = gab('recap-total')

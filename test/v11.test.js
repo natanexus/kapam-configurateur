@@ -228,6 +228,23 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(detail().open).toBe(false)
   })
 
+  it('devis en kit : « Préparation du fourgon » sous Préparation intérieure, avec le lien vers les fournitures', () => {
+    kitEtFinition()
+    clic('[data-onglet="montage"]')
+    clic('[data-montage="soi-meme"]')
+    clic('[data-onglet="recap"]')
+    const lignes = $$('[data-groupe="recap"] [data-liste="devis"] > *')
+    const i = lignes.findIndex((l) => l.querySelector('[data-champ="libelle"]')?.textContent.trim() === 'Préparation du fourgon')
+    expect(i).toBeGreaterThan(0)
+    expect(lignes[i].querySelector('[data-champ="montant"]').textContent.trim()).toBe('à votre charge')
+    expect(lignes[i - 1].querySelector('[data-champ="titre"]').textContent.trim()).toBe('Préparation intérieure')
+    const lien = lignes[i].querySelector('[data-champ="action"]')
+    expect(lien.textContent).toBe('Ajouter les fournitures Kapam ›')
+    lien.click()
+    expect(app.etat().ui.groupe).toBe('preparation')
+    expect(app.etat().ui.sous).toBe('p:isolation')
+  })
+
   it('2.1 : formules, pose atelier, recherche, volet, puis 3.1', () => {
     kitEtFinition()
     clic('[data-onglet="montage"]')
