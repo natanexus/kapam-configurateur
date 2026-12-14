@@ -785,6 +785,22 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     }
   })
 
+  it('barre du bas : kit choisi sans finition, « dès » le prix de départ du kit, jamais « 0 € »', () => {
+    jusquA21()
+    const total = () => $('[data-barre="total"]').textContent
+    expect(total()).toBe('—')
+    const carte = $('[data-liste="kits"] [data-kit]'); carte.click()
+    const e = app.etat()
+    expect(e.finition).toBeFalsy()
+    const mini = R.prixKitMini(e, cat, e.kit)
+    expect(total()).toBe(R.num(mini) ? `dès ${euros(mini)}` : 'prix à compléter')
+    expect(total()).not.toMatch(/^0\s?€/)
+    expect($('[data-action="detail"]').classList.contains('masque')).toBe(true)
+    finitionLibre().click()
+    expect(total()).not.toMatch(/^dès/)
+    expect(total()).not.toMatch(/^0\s?€/)
+  })
+
   it('aucun mot interdit dans les textes rendus', () => {
     kitEtFinition()
     clic('[data-montage="atelier"]')

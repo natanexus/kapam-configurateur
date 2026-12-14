@@ -947,9 +947,15 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       l && l.gabarit !== 'sans-objet' ? l.etiquette : null, k && f ? LIB_MONTAGE_COURT[etat.montage] : null].filter(Boolean)
     if (b('config')) b('config').textContent = bouts.length ? bouts.join(' · ') : 'Configuration en cours'
     const chiffre = !etat.demande && (i === 2 || i === 3) && d.lignes.length > 0
-    if (b('total')) b('total').textContent = chiffre ? eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : '') : '—'
-    if (b('decompo')) b('decompo').textContent = (chiffre && decomposition(d) ? decomposition(d) + ' · ' : '') + TEXTES.mention
-    montrer($('[data-action="detail"]', racine), chiffre)
+    // Kit choisi, finition pas encore : le prix de départ du kit (« dès … »), jamais « 0 € ».
+    const depart = !etat.demande && i === 2 && k && !f
+    const mini = depart ? R.prixKitMini(etat, cat, k.slug) : null
+    const total = depart ? (R.num(mini) ? `dès ${euros(mini)}` : TEXTES.prixACompleter)
+      : !chiffre ? '—' : d.total === 0 ? (d.incomplet ? TEXTES.prixACompleter : '—') : eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : '')
+    const detaille = chiffre && !depart
+    if (b('total')) b('total').textContent = total
+    if (b('decompo')) b('decompo').textContent = (detaille && decomposition(d) ? decomposition(d) + ' · ' : '') + TEXTES.mention
+    montrer($('[data-action="detail"]', racine), detaille)
     const prec = $('[data-action="precedent"]', racine), suiv = $('[data-action="suivant"]', racine)
     if (prec) { etatChoix(prec, { bloque: i <= 0 }); montrer(prec, i < 4) }
     if (suiv) {
@@ -962,7 +968,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     }
     const pop = $('[data-modale="devis"]', racine)
     if (!chiffre && pop?.open) fermerModale(pop)
-    if (!chiffre) resumeOuvert = false
+    if (!detaille) resumeOuvert = false
     rendreResume(d)
   }
 
