@@ -741,6 +741,31 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect([...$('[data-bloc="reassurance"]').children].map((x) => x.textContent)).toEqual(CONFIG.REASSURANCE)
   })
 
+  it('3.1 : un seul bouton d’envoi, celui de la barre, grisé tant que nom, e-mail et consentement manquent', () => {
+    jusquA21()
+    clic('[data-liste="kits"] [data-kit]'); finitionLibre().click()
+    app.remplacer({ ...app.etat(), montage: 'soi-meme', etape: 3 })
+    const form = $('#demande-devis'), suiv = $('[data-action="suivant"]'), page = $('.cfg-envoi', form)
+    let envois = 0
+    form.addEventListener('submit', (ev) => { ev.preventDefault(); envois++ })
+    expect(page.classList.contains('masque')).toBe(true)
+    expect(suiv.classList.contains('bloque')).toBe(true)
+    suiv.click()
+    expect(envois).toBe(0)
+    const saisir = (coord, val) => { const el = $(`[data-coord="${coord}"]`, form); if (el.type === 'checkbox') el.checked = val; else el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })) }
+    saisir('nom', 'Durand'); saisir('email', 'essai@exemple')
+    expect(suiv.classList.contains('bloque')).toBe(true)
+    saisir('email', 'essai@exemple.test')
+    expect(suiv.classList.contains('bloque')).toBe(true)
+    saisir('rgpd', true)
+    expect(suiv.classList.contains('bloque')).toBe(false)
+    expect(suiv.title).toBe('')
+    suiv.click()
+    expect(envois).toBe(1)
+    saisir('nom', ' ')
+    expect(suiv.classList.contains('bloque')).toBe(true)
+  })
+
   it('aucun mot interdit dans les textes rendus', () => {
     kitEtFinition()
     clic('[data-montage="atelier"]')

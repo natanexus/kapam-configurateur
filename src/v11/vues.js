@@ -916,8 +916,27 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       case 0: return !!etat.marque
       case 1: return !!v() && !!R.longueur(etat, cat)
       case 2: return pret() && !!etat.montage
+      case 3: return coordonneesValides()
       default: return true
     }
+  }
+  /** 3.1 : nom, adresse e-mail et consentement (règle du prototype), plus les champs « requis » posés dans Webflow. */
+  function coordonneesValides() {
+    if (!form) return true
+    const c = (nom) => $(`[data-coord="${nom}"]`, form)
+    const nom = c('nom'), email = c('email'), rgpd = c('rgpd')
+    if (nom && !nom.value.trim()) return false
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) return false
+    if (rgpd && !rgpd.checked) return false
+    return form.checkValidity ? form.checkValidity() : true
+  }
+  const AIDE_ENVOI = 'Indiquez votre nom, votre adresse e-mail et cochez la case pour envoyer.'
+  /** Un seul bouton d'envoi, celui de la barre : grisé tant que le formulaire n'est pas valide. */
+  function majEnvoi() {
+    const suiv = $('[data-action="suivant"]', racine)
+    if (!suiv || etat.etape !== 3) return
+    const ok = coordonneesValides()
+    etatChoix(suiv, { bloque: !ok }); suiv.title = ok ? '' : AIDE_ENVOI
   }
 
   function rendreBarre(d) {
@@ -938,7 +957,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       etatChoix(suiv, { bloque: !gs && !etapeComplete() })
       const lib = $('span', suiv) ?? suiv
       lib.textContent = gs ? `Suivante : ${gs.court}` : i === 2 && etat.ui.groupe === 'recap' ? 'Suivante : Coordonnées' : i === 3 ? 'Envoyer ma demande' : 'Suivante'
-      suiv.title = i === 2 && !etapeComplete() ? 'Choisissez le kit, la finition puis la formule de montage' : ''
+      suiv.title = i === 2 && !etapeComplete() ? 'Choisissez le kit, la finition puis la formule de montage' : i === 3 && !etapeComplete() ? AIDE_ENVOI : ''
     }
     const pop = $('[data-modale="devis"]', racine)
     if (!chiffre && pop?.open) fermerModale(pop)
@@ -979,6 +998,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     remplir(recap, type === 'devis' ? tableDevis(d, { sections: false }).slice(0, -1) : [])
     for (const t of $$('[data-champ="total"]', contact)) { t.textContent = eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : ''); montrer(t.parentElement, type === 'devis') }
     if (!form) return
+    // Le bouton d'envoi de la page reste dans le formulaire (Webflow en a besoin) mais n'est pas montré : la barre porte le seul bouton.
+    for (const b of $$('input[type="submit"], button[type="submit"], .cfg-envoi', form)) { b.classList.add('masque'); b.tabIndex = -1; b.setAttribute('aria-hidden', 'true') }
     if (etat.etape >= 3 && !etat.reference) etat.reference = reference()
     const champ = (nom, val) => { const el = $(`[data-champ-form="${nom}"]`, form); if (el) el.value = val ?? '' }
     champ('type', TEXTES.demandes[type]); champ('reference', etat.reference); champ('vehicule', nomComplet || nomMarque(etat.marque))
@@ -992,6 +1013,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       else if (el.type === 'radio') el.checked = el.value === val
       else if (el !== doc.activeElement) el.value = val
     }
+    majEnvoi()
   }
   const reference = () => `KP-${new Date().getFullYear()}-${Math.floor((Date.now() / 1000) % 9000) + 1000}`
 
@@ -1578,6 +1600,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     etat.coordonnees ??= {}
     etat.coordonnees[el.dataset.coord] = el.type === 'checkbox' ? el.checked : el.value
     sauver(etat)
+    majEnvoi()
   }
 
   /** Webflow affiche le bloc de confirmation après l'envoi : on passe à l'étape 3.2. */
@@ -1598,6 +1621,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   champRecherche?.addEventListener('input', () => { recherche = champRecherche.value; appliquerRecherche() })
   champRecherche?.closest('form')?.addEventListener('submit', (ev) => { ev.preventDefault(); ev.stopPropagation() })   // pas d'envoi Webflow
   form?.addEventListener('input', surSaisie)
+  form?.addEventListener('change', surSaisie)
   // Véhicule hors liste (étape 1.1) : saisie libre gardée dans l'état, jamais envoyée par ce formulaire.
   const formLibre = $('[data-form="hors-liste"]', racine)
   formLibre?.addEventListener('input', (ev) => {

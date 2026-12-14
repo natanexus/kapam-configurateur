@@ -504,14 +504,14 @@
                 <label class="form_field-label">
                   Nom
                 </label>
-                <input class="form_input" id="nom" data-coord="nom" autocomplete="family-name">
+                <input class="form_input" id="nom" data-coord="nom" autocomplete="family-name" required>
               </div>
             </div>
             <div class="form_field-wrapper">
               <label class="form_field-label">
                 Adresse e-mail
               </label>
-              <input class="form_input" id="email" data-coord="email" autocomplete="email">
+              <input class="form_input" id="email" type="email" data-coord="email" autocomplete="email" required>
             </div>
             <div class="form_field-wrapper">
               <label class="form_field-label">
@@ -556,14 +556,14 @@
               </textarea>
             </div>
             <label class="form_checkbox">
-              <input id="consentement" data-coord="rgpd">
+              <input id="consentement" type="checkbox" data-coord="rgpd" required>
               <span class="form_checkbox-label">
                 J’accepte que Kapam utilise mes données pour répondre à ma demande.
               </span>
             </label>
             <div>
             </div>
-            <input class="button-primary">
+            <input class="button-primary cfg-envoi" type="submit" value="Envoyer ma demande">
           </form>
           <div data-zone="confirmation">
             <div class="config_step" data-etape="3.2">
