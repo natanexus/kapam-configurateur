@@ -132,6 +132,9 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     const bicolore = document.querySelector(`[data-groupe="couleurs"] [data-option="${CONFIG_SLUG_BICOLORE}"]`)
     expect(bicolore).toBeTruthy()
     expect(bicolore.classList.contains('bloque')).toBe(false)
+    const chapo = $('[data-groupe="couleurs"] [data-champ="chapo-couleurs"]').textContent
+    expect(chapo.startsWith('Inclus : stratifié Basic ou Design 1, housses en coton.')).toBe(true)
+    expect(chapo).not.toMatch(/undefined|NaN/)
     const lien = document.querySelector('[data-groupe="couleurs"] [data-bloc="murs-sols"] [data-aller-groupe="preparation"]')
     expect(lien.textContent).toBe('Voir murs et sols ›')
     lien.click()

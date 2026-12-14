@@ -234,10 +234,29 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     return { sans, avec, defaut, lib: lib.charAt(0).toUpperCase() + lib.slice(1) }
   }
 
-  /** Fin de la rubrique Couleurs : le décor des murs et des sols se choisit dans Préparation intérieure (prototype v11).
-   *  Gabarit Webflow « murs-sols » s'il existe, sinon un paragraphe aux classes de la page. */
+  /* Rubrique Couleurs : phrase d'introduction et renvoi vers Murs et sols (prototype v11). Éléments natifs de la page
+     s'ils y sont ([data-champ="chapo-couleurs"], [data-bloc="murs-sols"] hors de la liste) ; sinon le script les crée. */
+  const corpsCouleurs = $('[data-groupe="couleurs"] [data-corps]', racine)
+  const mursSolsNatif = !!$('[data-bloc="murs-sols"]', corpsCouleurs ?? racine)
+  let chapoCouleurs = $('[data-champ="chapo-couleurs"]', corpsCouleurs ?? racine)
+  if (!chapoCouleurs && corpsCouleurs) {
+    chapoCouleurs = doc.createElement('p'); chapoCouleurs.className = 'cfg_chapo'; chapoCouleurs.dataset.champ = 'chapo-couleurs'
+    corpsCouleurs.prepend(chapoCouleurs)
+  }
+  /** « Inclus : … » : la phrase du prototype, avec les suppléments lus dans les gammes (CMS, sinon fichier). */
+  function phraseCouleurs(best) {
+    const prix = (cle, slug) => { const g = R.gammesDe(cat, cle).find((x) => x.slug === slug); return g && R.num(g.prix) && g.prix > 0 ? `+ ${euros(g.prix)}` : '' }
+    const design = prix('stratifie', 'design-2-3-4'), vercors = prix('literie', 'toile-vercors'), velours = prix('literie', 'velours')
+    const tissus = [vercors && `Toile Vercors : ${vercors}`, velours && `velours : ${velours}`].filter(Boolean).join(', ')
+    return [
+      best ? 'Inclus : stratifié Basic ou Design 1, housses en coton.' : 'Housses en coton incluses.',
+      best && design ? `Design 2 à 4 : ${design} par coloris.` : '',
+      tissus ? tissus.charAt(0).toUpperCase() + tissus.slice(1) + '.' : '',
+    ].filter(Boolean).join(' ')
+  }
+
+  /** Fin de la rubrique Couleurs : le décor des murs et des sols se choisit dans Préparation intérieure. */
   function renvoiMursSols() {
-    if ($('[data-gabarit="murs-sols"]', gabarits)) return gab('murs-sols')
     const p = doc.createElement('p'); p.className = 'cfg_sous'; p.dataset.bloc = 'murs-sols'
     const a = doc.createElement('a'); a.className = 'cfg_lien-petit'; a.href = '#'; a.setAttribute('type', 'button')
     a.dataset.allerGroupe = 'preparation'; a.dataset.sous = 'p:decoration'; a.textContent = 'Voir murs et sols ›'
@@ -592,8 +611,9 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       else { const n = gab('note'); n.textContent = `En ${f.nom}, les coloris de stratifié ne sont pas proposés : ils existent en finition Best.`; nuanciers.push(n) }
       if (best && etat.options[SLUG_BICOLORE]) nuanciers.push(nuancier('stratifie2', 'Deuxième stratifié'))
       nuanciers.push(nuancier('literie', 'Housses de literie'))
-      nuanciers.push(renvoiMursSols())
+      if (!mursSolsNatif) nuanciers.push(renvoiMursSols())
     }
+    if (chapoCouleurs) { chapoCouleurs.textContent = ok ? phraseCouleurs(best) : ''; montrer(chapoCouleurs, ok) }
     remplir(liste('nuanciers'), nuanciers)
 
     /* 3, 4, 5 · Accessoires, préparation, autonomie */
