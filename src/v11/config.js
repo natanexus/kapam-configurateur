@@ -138,6 +138,13 @@ export const ATOUTS_ATELIER = [
   'Homologation VASP possible (uniquement avec cette formule)',
   "Vitrage, store, attelage et chauffage posés par l'atelier",
 ]
+/** Réassurance du récapitulatif, près des boutons qui engagent (prototype v11). */
+export const REASSURANCE = [
+  'Devis gratuit, sans engagement',
+  'Réponse sous 48\u202fh ouvrées',
+  "Rien n'est payé avant la validation de l'atelier",
+  'Fabriqué dans notre atelier, en Gironde',
+]
 export const LIB_MONTAGE_COURT = { 'soi-meme': 'En kit', atelier: 'Pose atelier', conseil: 'Montage à définir' }
 export const LIB_MONTAGE = { 'soi-meme': 'En kit, monté par vous', atelier: "Posé par l'atelier", conseil: 'À définir avec un conseiller' }
 

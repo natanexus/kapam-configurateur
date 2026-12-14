@@ -698,7 +698,36 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(etatDuLien('#config=abc', cat, R.etatVide)).toBe(null)
     expect(etatDuLien(coder({ ...e, vehicule: 'inconnu' }), cat, R.etatVide)).toBe(null)
     expect($('[data-bloc="sauvegarde"]').classList.contains('masque')).toBe(false)
-    expect($$('[data-bloc="sauvegarde"] [data-sauver]').filter((x) => !x.classList.contains('masque')).map((x) => x.dataset.sauver)).toEqual(['partager', 'lien'])
+    expect($$('[data-bloc="sauvegarde"] [data-sauver]').filter((x) => !x.classList.contains('masque')).map((x) => x.dataset.sauver)).toEqual(['partager', 'email', 'lien'])
+  })
+
+  it('récapitulatif : compléter avant garder, réassurance entre les deux, « Recevoir par e-mail » envoie le formulaire', () => {
+    jusquA21()
+    clic('[data-liste="kits"] [data-kit]'); finitionLibre().click()
+    const blocs = $$('[data-groupe="recap"] [data-bloc]').map((b) => b.dataset.bloc).filter((b) => ['recap', 'completer', 'reassurance', 'sauvegarde'].includes(b))
+    expect(blocs).toEqual(['recap', 'completer', 'reassurance', 'sauvegarde'])
+    const r = $('[data-bloc="reassurance"]')
+    expect(r.classList.contains('masque')).toBe(false)
+    expect([...r.children].map((x) => x.textContent)).toEqual(CONFIG.REASSURANCE)
+    app.rendre()
+    expect($$('[data-bloc="reassurance"]').length).toBe(1)
+    const email = $('[data-bloc="sauvegarde"] [data-sauver="email"]')
+    expect(email.classList.contains('masque')).toBe(false)
+    email.click()
+    const m = $('[data-modale="sauver"]'), form = $('[data-form="sauver"]'), champ = $('[data-sauver-champ="email"]')
+    expect(m.hasAttribute('open')).toBe(true)
+    let envois = 0
+    form.addEventListener('submit', (ev) => { ev.preventDefault(); envois++ })
+    champ.value = 'pas une adresse'
+    clic('[data-sauver="envoyer"]')
+    expect(envois).toBe(0)
+    expect($('[data-sauver="retour"]').textContent).toMatch(/adresse e-mail valide/)
+    champ.value = 'essai@exemple.test'
+    clic('[data-sauver="envoyer"]')
+    expect(envois).toBe(1)
+    expect($('[data-sauver-champ="lien"]', form).value).toMatch(/#config=/)
+    expect($('[data-sauver-champ="recapitulatif"]').value.length).toBeGreaterThan(10)
+    expect(app.etat().coordonnees.email).toBe('essai@exemple.test')
   })
 
   it('aucun mot interdit dans les textes rendus', () => {

@@ -11,7 +11,7 @@ import { slugifier } from '../catalogue.js'
 import { coder } from './partage.js'
 import {
   ETAPES, GROUPES, SOUS_SECTIONS, SOUS_AUTRES, ONGLET_ID, ONGLET_DE_SECTION, CHOIX_EXCLUSIFS, PACKS,
-  FORMULES, ATOUTS_ATELIER, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
+  FORMULES, ATOUTS_ATELIER, REASSURANCE, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
   EXEMPLES, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE, RECOMMANDES, COMPOSITION_KIT, INCLUS_COMMUN } from './config.js'
 import { LEXIQUE, poserLexique } from './lexique.js'
 import { imprimerRecap } from './impression.js'
@@ -642,9 +642,11 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     /* 7 · Récapitulatif */
     items.recap = ok ? lignesGroupe('recap') : []
     for (const l of $$('[data-liste="devis"]', racine)) { const resume = !!l.closest('[data-zone="resume"]'); remplir(l, tableDevis(d, { sousTotaux: resume, total: !resume })) }
-    // Garder sa configuration : partage et lien. L'envoi par e-mail et le PDF attendent la destination (Thomas).
+    // Garder sa configuration : partage, e-mail (formulaire Webflow de la fenêtre « sauver »), lien, PDF.
     montrer($('[data-bloc="sauvegarde"]', racine), ok)
-    for (const b of $$('[data-bloc="sauvegarde"] [data-sauver]', racine)) montrer(b, b.dataset.sauver === 'lien' || b.dataset.sauver === 'partager' || (b.dataset.sauver === 'pdf' && typeof doc.defaultView?.print === 'function'))
+    const sauvables = { lien: true, partager: true, pdf: typeof doc.defaultView?.print === 'function', email: !!$('[data-form="sauver"]', modale('sauver') ?? doc.createElement('div')) }
+    for (const b of $$('[data-bloc="sauvegarde"] [data-sauver]', racine)) montrer(b, !!sauvables[b.dataset.sauver])
+    ordreRecap(ok)
     montrer($('[data-bloc="completer"]', racine), items.recap.length > 0)
     remplir(liste('completer'), items.recap.map(({ o, d: dd }) => {
       const c = gab('carte-plus'), sel = !!etat.options[o.slug] && dd.etat === 'ok'
@@ -1166,6 +1168,53 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   }
 
   const modale = (nom) => $(`[data-modale="${nom}"]`, racine)
+
+  /** Récapitulatif, ordre du prototype : détail, « Pour compléter votre van », réassurance, « Gardez votre configuration ». */
+  function ordreRecap(ok) {
+    const sauv = $('[data-bloc="sauvegarde"]', racine), plus = $('[data-bloc="completer"]', racine)
+    if (!sauv) return
+    if (plus && plus.parentNode === sauv.parentNode && (sauv.compareDocumentPosition(plus) & 4)) sauv.before(plus)
+    let r = $('[data-bloc="reassurance"]', racine)
+    if (!r) {                                                   // pas encore posée dans Webflow : créée ici
+      r = doc.createElement('ul'); r.className = 'cfg_liste-ok'; r.dataset.bloc = 'reassurance'
+      r.append(...REASSURANCE.map((t) => { const li = doc.createElement('li'); li.className = 'cfg_liste-ok-item'; li.textContent = t; return li }))
+      sauv.before(r)
+    }
+    montrer(r, ok)
+  }
+
+  /* --------------------------------------------- recevoir par e-mail (fenêtre) --- */
+
+  const retourSauver = (t) => { const r = $('[data-sauver="retour"]', modale('sauver') ?? racine); if (r) r.textContent = t }
+  function ouvrirSauvegarde() {
+    const m = modale('sauver'); if (!m) return
+    const form = $('[data-form="sauver"]', m), champ = $('[data-sauver-champ="email"]', m)
+    if (form) { form.style.display = ''; for (const x of $$('.w-form-done, .w-form-fail', m)) x.style.display = 'none' }   // après un premier envoi, Webflow a remplacé le formulaire
+    if (champ) { champ.value = etat.coordonnees?.email ?? ''; champ.removeAttribute('placeholder') }
+    montrer($('[data-sauver="envoyer"]', m), true)
+    retourSauver('')
+    ouvrirModale('sauver')
+  }
+  /** Envoi par le formulaire Webflow : adresse, lien de la configuration et récapitulatif en champs cachés. */
+  function envoyerSauvegarde() {
+    const m = modale('sauver'), form = m && $('[data-form="sauver"]', m), champ = m && $('[data-sauver-champ="email"]', m)
+    if (!form || !champ) return
+    const adresse = champ.value.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adresse)) { retourSauver('Indiquez une adresse e-mail valide.'); champ.focus?.(); return }
+    etat.coordonnees = { ...etat.coordonnees, email: adresse }; sauver(etat)
+    const d = R.devis(etat, cat)
+    const cache = (nom, valeur) => {
+      let c = $(`[data-sauver-champ="${nom}"]`, form)
+      if (!c) { c = doc.createElement('input'); c.type = 'hidden'; c.name = nom; c.dataset.sauverChamp = nom; form.append(c) }
+      c.value = valeur
+    }
+    cache('lien', lienConfig()); cache('recapitulatif', recapTexte(d)); cache('total', d.lignes.length && !d.incomplet ? eurosOu(d.total) : '')
+    const fait = $('.w-form-done', m), rate = $('.w-form-fail', m)
+    if (fait) (fait.firstElementChild ?? fait).textContent = `C'est noté. Le lien et le récapitulatif de votre configuration partent à ${adresse}.`
+    if (rate) (rate.firstElementChild ?? rate).textContent = "L'envoi n'a pas abouti. Réessayez, ou utilisez « Copier le lien »."
+    retourSauver('')
+    if (form.requestSubmit) form.requestSubmit(); else form.submit?.()
+  }
   /* ------------------------------------------------ garder sa configuration --- */
 
   const lienConfig = () => { const l = doc.defaultView.location; return l.href.split('#')[0] + coder(etat) }
@@ -1460,7 +1509,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     }
     if (ds.proposition === 'oui' || ds.proposition === 'non') { repondreProposition(ds.proposition === 'oui'); return }
     if (ds.allerGroupe !== undefined) { fermerModale(t.closest('dialog')); resumeOuvert = false; ouvrirGroupe(ds.allerGroupe, ds.sous); return }
-    if (ds.sauver !== undefined) { if (ds.sauver === 'lien') copierLien(); else if (ds.sauver === 'partager') partagerConfig(); else if (ds.sauver === 'pdf') telechargerPdf(); return }
+    if (ds.sauver !== undefined) { ev.preventDefault(); if (ds.sauver === 'lien') copierLien(); else if (ds.sauver === 'partager') partagerConfig(); else if (ds.sauver === 'pdf') telechargerPdf(); else if (ds.sauver === 'email') ouvrirSauvegarde(); else if (ds.sauver === 'envoyer') envoyerSauvegarde(); return }
     if (t.classList.contains('bloque') && ds.option === undefined) return
     if (ds.situation !== undefined) { etat.situation = ds.situation; etat.demande = null; rendre(); return }
     if (ds.reco !== undefined) {
