@@ -208,9 +208,11 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
   it('2.1 : Montage, liste sous « Posé par l\'atelier » et tableau « Détail de la pose atelier » déplié', () => {
     kitEtFinition()
     clic('[data-onglet="montage"]')
-    const atouts = $$('[data-liste="formules"] [data-montage="atelier"] [data-liste="atouts"] > *').map((x) => x.textContent)
+    const atouts = $$('[data-liste="formules"] [data-montage="atelier"] [data-liste="atouts"] > *').map((x) => x.querySelector('[data-champ="texte"]').textContent)
     expect(atouts).toEqual(CONFIG.ATOUTS_ATELIER)
     expect($$('[data-liste="formules"] [data-montage="soi-meme"] [data-liste="atouts"] > *').length).toBe(0)
+    expect($('[data-liste="formules"] [data-montage="soi-meme"] [data-liste="atouts"]').classList.contains('masque')).toBe(true)
+    expect($('[data-liste="formules"] [data-montage="atelier"] [data-liste="atouts"]').classList.contains('masque')).toBe(false)
     const detail = () => $('[data-liste="formules"] [data-bloc="detail-pose"]')
     expect(detail().open).toBe(true)
     expect(detail().previousElementSibling.dataset.montage).toBe('atelier')

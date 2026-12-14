@@ -754,10 +754,13 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       const apres = $('[data-champ="prep"]', carte)
       if (apres) apres.after(l); else ($('.cfg_choix-corps', carte) ?? carte).appendChild(l)
     }
+    const natif = !!$('[data-gabarit="atout"]', gabarits)
     remplir(l, ATOUTS_ATELIER.map((t) => {
+      if (natif) { const li = gab('atout'); texte(li, 'texte', t); return li }
       const li = doc.createElement('span'); li.className = 'cfg_liste-ok-ligne'; li.setAttribute('role', 'listitem'); li.style.display = 'block'; li.textContent = t
       return li
     }))
+    montrer(l, true)
   }
 
   let detailPoseOuvert = true      // déplié par défaut ; on garde le choix du visiteur d'un rendu à l'autre
@@ -798,7 +801,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
         : fo.prep)
       texteOuRien(c, 'alerte', fo.id !== 'atelier' ? alerte : '')
       etatChoix(c, { selectionne: etat.montage === fo.id })
-      if (fo.id === 'atelier') poserAtouts(c)
+      if (fo.id === 'atelier') poserAtouts(c); else montrer($('[data-liste="atouts"]', c), false)
       return c
     })
     const detail = detailPose(lm)
