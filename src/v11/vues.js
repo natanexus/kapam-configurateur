@@ -53,6 +53,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   const racine = $('[data-config="v11"]', doc)
   const gabarits = $('[data-gabarits="v11"]', doc)
   const form = $('#demande-devis', doc) ?? $('[data-zone="contact"] form', racine)
+  cat.versionComprise = true   // v11 : la version comprise d'office (charnière des tablettes) fixe le prix avant l'ajout, voir regles.js
   let etat = etat0
   let etapeAffichee = null
   let recherche = ''
@@ -230,7 +231,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (!sans || !avec) return null
     const lib = avec.nom.replace(/^avec\s+/i, '')
     // Tablettes : la charnière escamotable est comprise par défaut, on peut la retirer (retour de Thomas du 24/11, prototype v11)
-    const defaut = /charniere/.test(norm(lib)) ? avec : sans
+    const defaut = R.versionComprise(choix) ?? sans
     return { sans, avec, defaut, lib: lib.charAt(0).toUpperCase() + lib.slice(1) }
   }
 

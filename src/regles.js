@@ -88,6 +88,14 @@ const pourVehicule = (x, v) => (!x.marque || v?.marque === x.marque)
 export const versionsChoix = (o, e, c) => o.variantes
   .filter((x) => x.type === 'choix' && num(x.prixTtc) && pourVehicule(x, vehicule(e, c)))
 
+/** Tablettes : deux versions « Sans / Avec charnière escamotable », la version avec charnière est comprise d'office
+ *  et peut être retirée (prototype v11, retour de Thomas du 24/11). null = pas de version imposée par défaut. */
+export function versionComprise(choix) {
+  if (choix.length !== 2) return null
+  const avec = choix.find((x) => /^avec\s/i.test(x.nom) && /charni[eè]re/i.test(x.nom))
+  return avec && choix.some((x) => /^sans\s/i.test(x.nom)) ? avec : null
+}
+
 /** Versions « cases cumulables » proposables sur ce véhicule (avec un prix). */
 export const versionsCases = (o, e, c) => o.variantes
   .filter((x) => x.type === 'cases' && num(x.prixTtc) && pourVehicule(x, vehicule(e, c)))
@@ -114,7 +122,8 @@ export function prixOption(o, e, c) {
   if (choix.length) {
     const prixDe = (x) => (best && num(x.prixBest) ? x.prixBest : x.prixTtc)
     const sel = choix.find((x) => x.slug === e.versions?.[o.slug])
-    return sel ? prixDe(sel) : Math.min(...choix.map(prixDe))
+    const comprise = sel || !c.versionComprise ? null : versionComprise(choix)   // v11, option pas encore ajoutée : prix de la version prise d'office
+    return sel ? prixDe(sel) : comprise ? prixDe(comprise) : Math.min(...choix.map(prixDe))
   }
   if (best && long && num(o.prixBestL2)) return o.prixBestL2
   if (best && num(o.prixBest)) return o.prixBest
@@ -127,7 +136,7 @@ export function affichagePrix(o, e, c) {
   const p = prixOption(o, e, c)
   if (p === 0) return { prefixe: 'inclus', montant: 0 }
   const casesVides = o.variantes.some((x) => x.type === 'cases') && !(e.cases?.[o.slug] ?? []).length
-  const choixVide = versionsChoix(o, e, c).length > 0 && !e.versions?.[o.slug]
+  const choixVide = versionsChoix(o, e, c).length > 0 && !e.versions?.[o.slug] && !(c.versionComprise && versionComprise(versionsChoix(o, e, c)))
   return { prefixe: casesVides || choixVide ? 'à partir de' : '+', montant: p }
 }
 

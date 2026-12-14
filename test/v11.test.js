@@ -766,6 +766,25 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(suiv.classList.contains('bloque')).toBe(true)
   })
 
+  it('tablettes : avant l’ajout, le prix est celui de la version avec charnière (ligne et pack), et l’ajout la coche', () => {
+    jusquA21()
+    clic('[data-liste="kits"] [data-kit]'); finitionLibre().click()
+    const e = app.etat()
+    const tablettes = cat.options.filter((o) => R.versionComprise(R.versionsChoix(o, e, cat)) && R.disponibilite(o, e, cat).etat === 'ok' && !e.options[o.slug])
+    expect(tablettes.length).toBeGreaterThan(0)
+    for (const o of tablettes) {
+      const choix = R.versionsChoix(o, e, cat), avec = R.versionComprise(choix)
+      const prixDe = (x) => (e.finition === 'best' && R.num(x.prixBest) ? x.prixBest : x.prixTtc)
+      expect(prixDe(avec)).toBeGreaterThan(Math.min(...choix.map(prixDe)))
+      expect(R.prixOption(o, e, cat)).toBe(prixDe(avec))
+      expect(R.affichagePrix(o, e, cat).prefixe).not.toBe('à partir de')
+      app.basculerOption(o.slug)
+      expect(app.etat().versions[o.slug]).toBe(avec.slug)
+      expect(R.prixOption(o, app.etat(), cat)).toBe(prixDe(avec))
+      app.basculerOption(o.slug)
+    }
+  })
+
   it('aucun mot interdit dans les textes rendus', () => {
     kitEtFinition()
     clic('[data-montage="atelier"]')
