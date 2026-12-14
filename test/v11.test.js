@@ -801,6 +801,37 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(total()).not.toMatch(/^0\s?€/)
   })
 
+  it('exemple chargé : sa carte reste marquée jusqu’au premier changement ; la loupe ouvre la recherche', () => {
+    jusquA21()
+    const carte = () => $('[data-liste="exemples"] [data-exemple]')
+    const id = carte().dataset.exemple
+    carte().click()
+    const marquee = () => $$('[data-liste="exemples"] [data-exemple]').filter((c) => c.classList.contains('selectionne')).map((c) => c.dataset.exemple)
+    expect(marquee()).toEqual([id])
+    expect(carte().getAttribute('aria-pressed')).toBe('true')
+    const e = app.etat(), o = cat.options.find((x) => !e.options[x.slug] && R.disponibilite(x, e, cat).etat === 'ok' && !x.offerte)
+    app.basculerOption(o.slug)
+    expect(marquee()).toEqual([])
+    const nav = $('[data-recherche]').closest('.cfg_nav')
+    if (nav && $('[data-action="recherche"]')) { clic('[data-action="recherche"]'); expect(nav.classList.contains('cherche')).toBe(true) }
+  })
+
+  it('visuel du kit : masqué sans capture 3D à jour, montré avec la capture de cette configuration', async () => {
+    const { signatureCapture } = await import('../src/v11/capture.js')
+    jusquA21()
+    clic('[data-liste="kits"] [data-kit]'); finitionLibre().click()
+    const vis = $$('[data-champ="visuel-kit"]')
+    expect(vis.length).toBeGreaterThan(0)
+    expect(vis.every((x) => x.classList.contains('masque'))).toBe(true)
+    const etat = app.etat()
+    localStorage.setItem('kapam.capture.v1', JSON.stringify({ sig: signatureCapture(etat), img: 'data:image/jpeg;base64,AAAA' }))
+    document.body.innerHTML = PAGE
+    app = creerApp({ document, catalogue: cat, etat }); app.rendre()
+    const apres = $$('[data-champ="visuel-kit"]')
+    expect(apres.every((x) => !x.classList.contains('masque') && x.hasAttribute('data-k3') && x.querySelector('img'))).toBe(true)
+    localStorage.clear()
+  })
+
   it('aucun mot interdit dans les textes rendus', () => {
     kitEtFinition()
     clic('[data-montage="atelier"]')

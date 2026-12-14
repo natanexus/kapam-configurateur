@@ -6,6 +6,7 @@
  */
 import * as R from '../regles.js'
 import { euros, eurosOu, pluriel, recapTexte } from '../format.js'
+import { creerCapture } from './capture.js'
 import { TEXTES, SECTION_SERVICES, SLUG_BICOLORE, TEINTES_FINITION } from '../config.js'
 import { slugifier } from '../catalogue.js'
 import { coder } from './partage.js'
@@ -53,6 +54,10 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   const racine = $('[data-config="v11"]', doc)
   const gabarits = $('[data-gabarits="v11"]', doc)
   const form = $('#demande-devis', doc) ?? $('[data-zone="contact"] form', racine)
+  const capture = creerCapture(doc.defaultView)      // image de la configuration prise dans la 3D (Résumé, Coordonnées)
+  let exempleChoisi = null                           // { id, sig } : carte d'exemple chargée, tant que rien n'a changé
+  const sigExemple = () => JSON.stringify([etat.vehicule, etat.longueur, etat.kit, etat.finition, etat.montage,
+    Object.keys(etat.options ?? {}).filter((k) => etat.options[k]).sort(), etat.versions ?? {}, etat.cases ?? {}])
   cat.versionComprise = true   // v11 : la version comprise d'office (charnière des tablettes) fixe le prix avant l'ajout, voir regles.js
   let etat = etat0
   let etapeAffichee = null
@@ -560,10 +565,14 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     /* 1 · Kit et finition */
     const gKit = $('[data-groupe="kit"]', racine)
     const kitsVehicule = x.kits.map((s) => cat.par.kits.get(s)).filter((kk) => kk && kk.statut !== 'retire')
+    if (exempleChoisi && exempleChoisi.sig == null) exempleChoisi.sig = sigExemple()      // premier rendu après le chargement : état nettoyé
+    else if (exempleChoisi && exempleChoisi.sig !== sigExemple()) exempleChoisi = null
     remplir(liste('exemples', gKit), EXEMPLES.map((ex) => {
       const c = gab('exemple'), a = apercuExemple(ex, x)
       if (!a.kit) return null
       c.dataset.exemple = ex.id; c.title = ex.sous
+      const choisi = exempleChoisi?.id === ex.id
+      c.classList.toggle('selectionne', choisi); c.setAttribute('aria-pressed', String(choisi))
       const ico = $('[data-champ="icone"]', c)
       if (ico) ico.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES_EXEMPLES[ex.id] ?? ''}</svg>`
       texte(c, 'titre', ex.titre)
@@ -1035,9 +1044,14 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     for (const t of $$('[data-champ="total"]', r)) t.textContent = eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : '')
     const k = R.kit(etat, cat)
     // Volet Résumé : visuel entier (contain). Étape Coordonnées : il remplit son cadre (cover), ou selon data-ajustement.
+    // Image de la vraie configuration (capture 3D) ; sans capture à jour, pas d'image plutôt qu'une image fausse.
+    const vue3d = capture.image(etat)
     for (const vis of $$('[data-champ="visuel-kit"]', racine)) {
-      image(vis, k?.visuel, '', vis.dataset.ajustement ?? (vis.closest('[data-zone="contact"]') ? 'cover' : 'contain'))
-      montrer(vis, !!k?.visuel)
+      if (!vue3d) { delete vis.dataset.k3; montrer(vis, false); continue }
+      vis.dataset.k3 = ''
+      image(vis, vue3d, 'Votre aménagement, tel que configuré', vis.dataset.ajustement ?? 'cover')
+      const img = $('img', vis); if (img) { img.removeAttribute('srcset'); img.loading = 'eager' }
+      montrer(vis, true)
     }
   }
 
@@ -1168,8 +1182,9 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const ex = EXEMPLES.find((e) => e.id === id), x = v(); if (!ex || !x) return
     const avant = structuredClone(etat)
     poserExemple(ex, x)
+    exempleChoisi = { id: ex.id, sig: null }
     rendre()
-    toast(`Exemple « ${ex.titre} » chargé : à vous de l'ajuster.`, () => { etat = avant; rendre() })
+    toast(`Exemple « ${ex.titre} » chargé : à vous de l'ajuster.`, () => { etat = avant; exempleChoisi = null; rendre() })
   }
   function ouvrirComparatif() {
     const x = v(), m = modale('comparatif'); if (!x || !m) return
@@ -1473,10 +1488,15 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       if (gs) { ouvrirGroupe(gs.id); return }
       if (!etapeComplete()) return
       if (etat.etape === 3) { if (form?.requestSubmit) form.requestSubmit(); else form?.submit?.(); return }
+      if (etat.etape === 2) capture.capturer(etat)
       allerA(etat.etape + 1)
     },
     // Le volet « Résumé » remplace la fenêtre ; elle reste en repli tant que le volet n'est pas sur la page.
-    detail() { if ($('[data-zone="resume"]', racine)) { resumeOuvert = !resumeOuvert; voletSlug = null; rendre() } else ouvrirModale('devis') },
+    detail() {
+      if (!$('[data-zone="resume"]', racine)) { ouvrirModale('devis'); return }
+      if (!resumeOuvert) capture.capturer(etat, true)
+      resumeOuvert = !resumeOuvert; voletSlug = null; rendre()
+    },
     'fermer-resume'() { resumeOuvert = false; rendre() },
     'comparer-kits'() { ouvrirComparatif() },
     'assistant-ajouter'() { ajouterAssistant() },
@@ -1492,7 +1512,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     'ouvrir-hors-liste'() { etat.horsListe = !etat.horsListe; if (etat.horsListe) etat.marque = null; rendre(); if (etat.horsListe) $('[data-libre="marque"]', racine)?.focus() },
     'demande-sur-mesure'() { etat.horsListe = true; etat.demande = 'sur-mesure'; etat.etapeDemande = etat.etape; allerA(3) },
     'demande-conseil'() { etat.demande = 'conseil'; etat.etapeDemande = etat.etape; allerA(3) },
-    recherche() { $('[data-recherche]', racine)?.focus() },
+    recherche() { const c = $('[data-recherche]', racine); c?.closest('.cfg_nav')?.classList.add('cherche'); c?.focus() },
     'effacer-recherche'() { recherche = ''; const c = $('[data-recherche]', racine); if (c) c.value = ''; rendre() },
     'basculer-sous'(t) { etat.ui.sous = etat.ui.sous === t.dataset.cle ? '' : t.dataset.cle; rendre() },
     'basculer-pack'(t) { basculerPack(t.dataset.pack) },
@@ -1626,6 +1646,9 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   racine.addEventListener('keydown', surTouche)
   const champRecherche = $('[data-recherche]', racine)
   champRecherche?.addEventListener('input', () => { recherche = champRecherche.value; appliquerRecherche() })
+  champRecherche?.addEventListener('focusout', () => {      // champ vide et quitté : la loupe seule revient
+    doc.defaultView.setTimeout(() => { const n = champRecherche.closest('.cfg_nav'); if (n && !champRecherche.value && !n.contains(doc.activeElement)) n.classList.remove('cherche') }, 200)
+  })
   champRecherche?.closest('form')?.addEventListener('submit', (ev) => { ev.preventDefault(); ev.stopPropagation() })   // pas d'envoi Webflow
   form?.addEventListener('input', surSaisie)
   form?.addEventListener('change', surSaisie)

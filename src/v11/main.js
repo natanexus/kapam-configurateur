@@ -5,6 +5,7 @@ import { charger, sauver, effacer, surChangement } from '../etat.js'
 import { creerApp } from './vues.js'
 import { brancherScene3d } from './scene3d.js'
 import { chargerNuanciers, depuisCms, completer } from './nuanciers.js'
+import { poserStyles } from './styles.js'
 import { etatDuLien } from './partage.js'
 import { etatVide } from '../regles.js'
 
@@ -21,6 +22,7 @@ export function migrer(e) {
 function demarrer() {
   const racine = document.querySelector('[data-config="v11"]')
   if (!racine) return
+  poserStyles(document)
   const brut = lireCatalogue(document)
   const catalogue = indexer(brut)
   const nuanciersCms = depuisCms(brut)      // gammes et décors du CMS ; null si les listes ne sont pas sur la page

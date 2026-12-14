@@ -5,6 +5,7 @@ import { charger } from './etat.js'
 import { creerDevis, lireFormules } from './devis.js'
 import { creerListe } from './devis-liste.js'
 import { creerRecap, envoyerVersFormulaire } from './devis-recap.js'
+import { poserLibellesClient } from './libelles-client.js'
 
 export { creerDevis, lireFormules }
 
@@ -21,6 +22,7 @@ function demarrerListe() {
 }
 
 function demarrer() {
+  poserLibellesClient(document)
   demarrerListe()
   const racine = document.querySelector('[data-devis]')
   if (!racine) return
