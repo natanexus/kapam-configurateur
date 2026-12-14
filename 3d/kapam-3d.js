@@ -1401,6 +1401,8 @@ function synchro(){
   taille();
   verifierModele();
   if(!pret) return;
+  var ek = etatProto(), sansKit = !!(ek && ek.sansKit);   // aucun kit choisi : le van seul, sans le mobilier
+  if(MOD) MOD.visible = !sansKit; bloc.classList.toggle("sans-kit", sansKit);
   if(!NOEUDS_PAR_ID || !Object.keys(NOEUDS_PAR_ID).length) relier();
   lireEtat(); majCaisse(); appliquer(dernierOv); synchroPieces();
   if(S.apercu && ligneRallonge()) ligneRallonge().classList.add("vise-3d");

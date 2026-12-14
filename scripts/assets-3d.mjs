@@ -54,6 +54,9 @@ retouche('function charger(url){ return fetch(url)', 'var BASE3D = window.KAPAM_
 retouche('  img.src = url;\n  return { tex:t, img:img };', '  img.crossOrigin = "anonymous"; img.src = /^(data:|blob:|https?:)/.test(url) ? url : (window.KAPAM_3D_BASE || "") + url;\n  return { tex:t, img:img };')
 // 3 · Les GLB sont publiés décodés : on ne tente plus la copie en base64 de l'artefact.
 retouche('return charger("modeles/" + id + ".glb.b64.txt")', 'return Promise.reject(new Error("glb direct"))')
+// 4 · Aucun kit choisi (etat.sansKit) : le van seul, le mobilier du modèle chargé reste masqué.
+retouche('  if(!NOEUDS_PAR_ID || !Object.keys(NOEUDS_PAR_ID).length) relier();\n  lireEtat(); majCaisse();',
+  '  var ek = etatProto(), sansKit = !!(ek && ek.sansKit);   // aucun kit choisi : le van seul, sans le mobilier\n  if(MOD) MOD.visible = !sansKit; bloc.classList.toggle("sans-kit", sansKit);\n  if(!NOEUDS_PAR_ID || !Object.keys(NOEUDS_PAR_ID).length) relier();\n  lireEtat(); majCaisse();')
 writeFileSync(join(dest, 'kapam-3d.js'), js)
 
 console.log(`3d/ prêt : ${readdirSync(join(dest, 'modeles')).filter((f) => f.endsWith('.glb')).length} modèles, ${(octets / 1e6).toFixed(1)} Mo de GLB.`)

@@ -6,7 +6,8 @@ import { base3d, texteNuanciers } from './nuanciers.js'
  *   - window.etat et window.C au format du prototype (kit et finition par nom, options par id) ;
  *   - un bloc caché #page avec une case input[data-option] par option (cochée = dans le devis) ;
  *   - le JSON #nuanciers, three.js (window.THREE) et window.KAPAM_3D_BASE pour ses fichiers.
- * Tout est chargé à la première arrivée sur l'étape 2.1, jamais avant.
+ * Tout est chargé à la première arrivée sur l'étape 2.1, jamais avant. Tant qu'aucun kit n'est choisi,
+ * le module charge son modèle par défaut (Travel, à la longueur du véhicule) et n'en montre que le van.
  */
 
 const ID_BICOLORE = '3e370bd669cd81ca97bee98459905ce5'   // id en dur dans kapam-3d.js
@@ -35,6 +36,7 @@ const CSS = `
 .cfg_scene .scene3d .vues button[aria-pressed=true]{background:var(--btn-primary-bg);color:var(--btn-primary-text);border-color:var(--btn-primary-bg)}
 .cfg_scene .scene3d .note{font:var(--type-text-xs-medium);color:var(--text-tertiary)}
 .cfg_scene .scene3d .revue-seul{display:none}
+.cfg_scene .scene3d.sans-kit .calque,.cfg_scene .scene3d.sans-kit .bascule,.cfg_scene .scene3d.sans-kit .statut{display:none}
 `
 
 function script(doc, src) {
@@ -69,7 +71,7 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
     for (const cle of ['stratifie_decor', 'stratifie2_decor', 'literie_decor', 'sol_decor', 'paroi_decor']) {
       if (etat.attributs?.[cle]) attributs[cle] = etat.attributs[cle]
     }
-    return { kit: majuscule(etat.kit), finition: majuscule(etat.finition), vehiculeId: etat.vehicule, longueur: etat.longueur, options, attributs, montage: etat.montage }
+    return { kit: majuscule(etat.kit), finition: majuscule(etat.finition), vehiculeId: etat.vehicule, longueur: etat.longueur, options, attributs, montage: etat.montage, sansKit: !etat.kit }
   }
   const C = {
     options: cat.options.map((o) => ({ id: idDe(o.slug), nom: o.nom })),
@@ -92,7 +94,7 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
   /* ----- Bloc #page : une case par option ; le module observe ses enfants directs ----- */
   function synchroniser() {
     if (!page) return
-    const visible = etat.etape === 2 && !!etat.kit      // sans finition choisie, le module montre le kit en Best
+    const visible = etat.etape === 2      // sans kit choisi : le van seul (etat.sansKit) ; sans finition : le kit en Best
     const col = doc.createElement('div')
     const coches = new Set()
     if (visible) {
@@ -146,7 +148,7 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
 
   function surConfiguration(ev) {
     etat = ev.detail.etat
-    if (etat.etape === 2 && etat.kit) { if (!lance) lancer(); else synchroniser() }
+    if (etat.etape === 2) { if (!lance) lancer(); else synchroniser() }
     else if (lance) synchroniser()
   }
   racine.addEventListener('kapam:configuration', surConfiguration)
