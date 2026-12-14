@@ -15,6 +15,7 @@ import {
   EXEMPLES, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE, RECOMMANDES, COMPOSITION_KIT, INCLUS_COMMUN } from './config.js'
 import { LEXIQUE, poserLexique } from './lexique.js'
 import { imprimerRecap } from './impression.js'
+import { idDe as id3d } from './scene3d.js'
 import { resumePourListe } from '../devis-liste.js'
 
 /* ------------------------------------------------------------ outils DOM --- */
@@ -906,14 +907,28 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     mettre('titre', o.nom); mettre('prix', vasp ? `+ ${eurosOu(o.prixTtc)}` : prixLigne(o, d))
     mettre('description', sousContexte(o)); mettre('aide', o.noteClient)
     mettre('motif', ['bloque', 'inclus', 'offerte'].includes(d.etat) ? d.motif : '')
-    montrer(c('versions'), false); montrer(c('alerte'), false)
+    // Versions et ajouts (« + Réchaud gaz + 49 € ») : mêmes segments que dans la ligne, choisis depuis le panneau.
+    const segs = d.etat === 'ok' && !vasp ? segments(o) : []
+    montrer(c('versions'), segs.length > 0); montrer(c('alerte'), false)
+    if (segs.length) { mettre('libelle-versions', o.titreVersions || 'Version'); remplir(liste('versions', volet), segs) }
     image(c('photo'), o.visuel, o.nom); montrer(c('photo'), !!o.visuel)
-    montrer($('[data-action="volet-3d"]', volet), false)
+    montrer($('[data-action="volet-3d"]', volet), !vasp && !!scene3d()?.lie?.(id3d(o.slug)))
     const b = $('[data-action="volet-basculer"]', volet)
     if (b) {
       b.textContent = sel ? b.dataset.libRetirer : groupeExclusif(o) ? b.dataset.libChoisir : b.dataset.libAjouter
       montrer(b, d.etat === 'ok')
     }
+  }
+
+  /** Module 3D de la page, une fois son modèle prêt (sinon null). */
+  const scene3d = () => { const k = doc.defaultView?.kapam3d; return k && (typeof k.pret !== 'function' || k.pret()) ? k : null }
+  /** Option visée par un choix de version : celle de la ligne, ou celle du panneau (i). */
+  const optionDuChoix = (t) => t.closest('[data-option]')?.dataset.option ?? (t.closest('[data-zone="volet"]') ? voletSlug : null)
+  /** Une version choisie dans le panneau (i) d'une option pas encore prise l'ajoute à la configuration. */
+  function prendreDepuisVolet(t, slug) {
+    const o = cat.par.options.get(slug)
+    if (!t.closest('[data-zone="volet"]') || !o || etat.options[slug] || dispo(o).etat !== 'ok') return false
+    cocher(slug); return true
   }
 
   function toast(message, annuler) {
@@ -1296,6 +1311,12 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     },
     volet(t) { const s = t.dataset.option ?? t.closest('[data-option]')?.dataset.option; voletSlug = voletSlug === s ? null : s; rendre() },
     'fermer-volet'() { voletSlug = null; rendre() },
+    /** « Voir dans le van » : la caméra cadre la pièce ; sur petit écran le panneau se ferme pour laisser voir la 3D. */
+    'volet-3d'() {
+      const slug = voletSlug; if (!slug) return
+      if (doc.defaultView?.matchMedia?.('(max-width: 991px)').matches) { voletSlug = null; rendre() }
+      scene3d()?.viserOption?.(id3d(slug))
+    },
     'volet-basculer'() {
       const o = cat.par.options.get(voletSlug); if (!o) return
       if (o === R.optVasp(cat)) { etat.vasp = !etat.vasp; rendre() } else basculerOption(o.slug)
@@ -1354,10 +1375,11 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     }
     if (ds.montage !== undefined) { choisirMontage(ds.montage); return }
     if (ds.zero !== undefined) { fermerModale(t.closest('dialog')); if (ds.zero === 'ok') recommencer(); return }
-    if (ds.version !== undefined) { const o = t.closest('[data-option]')?.dataset.option; if (o) { etat.versions[o] = ds.version; rendre() } return }
+    if (ds.version !== undefined) { const o = optionDuChoix(t); if (o) { prendreDepuisVolet(t, o); etat.versions[o] = ds.version; rendre() } return }
     if (ds.case !== undefined) {
-      const o = t.closest('[data-option]')?.dataset.option; if (!o) return
-      const l = new Set(etat.cases[o] ?? []); if (l.has(ds.case)) l.delete(ds.case); else l.add(ds.case)
+      const o = optionDuChoix(t); if (!o) return
+      const prise = prendreDepuisVolet(t, o)      // l'option vient d'être ajoutée : l'ajout cliqué est gardé, pas retiré
+      const l = new Set(etat.cases[o] ?? []); if (l.has(ds.case) && !prise) l.delete(ds.case); else l.add(ds.case)
       etat.cases[o] = [...l]; rendre(); return
     }
     if (ds.nuance !== undefined) {

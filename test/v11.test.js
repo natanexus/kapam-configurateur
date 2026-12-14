@@ -149,6 +149,32 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     clic('[data-action="fermer-volet"]')
     expect($('[data-zone="volet"]').classList.contains('ouvert')).toBe(false)
 
+    // panneau (i) : les versions de l'option s'y choisissent, et « Voir dans le van » n'apparaît que si la 3D a la pièce
+    const avecVersions = cat.options.find((o) => R.versionsChoix(o, app.etat(), cat).length + R.versionsCases(o, app.etat(), cat).length > 0
+      && !app.etat().options[o.slug] && R.disponibilite(o, app.etat(), cat).etat === 'ok')
+    expect(avecVersions).toBeTruthy()
+    const info = document.querySelector(`[data-option="${avecVersions.slug}"] [data-action="volet"], [data-action="volet"][data-option="${avecVersions.slug}"]`)
+    expect(info).toBeTruthy()
+    {
+      info.click()
+      const volet = $('[data-zone="volet"]')
+      expect(visible(volet.querySelector('[data-volet="versions"]'))).toBe(true)
+      expect(visible(volet.querySelector('[data-action="volet-3d"]'))).toBe(false)
+      const seg = volet.querySelector('[data-liste="versions"] [data-version], [data-liste="versions"] [data-case]')
+      expect(seg).toBeTruthy()
+      seg.click()
+      expect(app.etat().options[avecVersions.slug]).toBe(true)
+      const pris = seg.dataset.version ? app.etat().versions[avecVersions.slug] === seg.dataset.version : app.etat().cases[avecVersions.slug].includes(seg.dataset.case)
+      expect(pris).toBe(true)
+      window.kapam3d = { pret: () => true, lie: (id) => id === avecVersions.slug, viserOption: (id) => { window.__vise = id } }
+      app.rendre()
+      expect(visible($('[data-zone="volet"] [data-action="volet-3d"]'))).toBe(true)
+      clic('[data-zone="volet"] [data-action="volet-3d"]')
+      expect(window.__vise).toBe(avecVersions.slug)
+      delete window.kapam3d
+      clic('[data-action="fermer-volet"]')
+    }
+
     clic('[data-onglet="recap"]')
     expect($('[data-action="suivant"] span').textContent).toBe('Suivante : Coordonnées')
     clic('[data-action="suivant"]')

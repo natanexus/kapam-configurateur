@@ -15,7 +15,7 @@ const SLUG_BICOLORE = 'mobilier-bicolore'
 
 const sansAccents = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 const majuscule = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
-const idDe = (slug) => (slug === SLUG_BICOLORE ? ID_BICOLORE : slug)
+export const idDe = (slug) => (slug === SLUG_BICOLORE ? ID_BICOLORE : slug)
 
 const CSS = `
 .cfg_scene.avec-3d > :not([data-scene="canvas"]){display:none!important}
