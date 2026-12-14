@@ -136,7 +136,8 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(chapo.startsWith('Inclus : stratifié Basic ou Design 1, housses en coton.')).toBe(true)
     expect(chapo).not.toMatch(/undefined|NaN/)
     const lien = document.querySelector('[data-groupe="couleurs"] [data-bloc="murs-sols"] [data-aller-groupe="preparation"]')
-    expect(lien.textContent).toBe('Voir murs et sols ›')
+    expect(lien.textContent.trim()).toBe('Voir murs et sols ›')
+    expect($$('[data-groupe="couleurs"] [data-bloc="murs-sols"]').length).toBe(1)      // l'élément natif, pas de doublon créé par le script
     lien.click()
     expect(app.etat().ui.groupe).toBe('preparation')
     expect(app.etat().ui.sous).toBe('p:decoration')
