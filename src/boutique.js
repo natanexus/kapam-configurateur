@@ -5,6 +5,8 @@
  *
  * Contrat avec la page Webflow (attributs) :
  *   [data-boutique="kits"|"produits"]  racine ; choisit le mode (voir MODES)
+ *   [data-mot="équipement"]            facultatif, sur la racine : mot des compteurs et du message vide
+ *                                      à la place de celui du mode (singulier, pluriel en « s »)
  *   [data-carte="kit"] data-kit=…     carte d'un kit ; [data-champ="prix"|"chip"|"badge"|"nom"]
  *   [data-carte="produit"] data-produit=…   carte d'un accessoire (mêmes champs)
  *   [data-tuile-edito="6"]            tuile éditoriale unique, une fois par page : après la 6e carte visible (ou la dernière s'il y en a moins)
@@ -330,6 +332,10 @@ const montrer = (el, oui) => { if (el) el.toggleAttribute('hidden', !oui) }
 
 export function creerBoutique({ racine, catalogue: c, document: doc = document, history: hist = globalThis.history, location: loc = globalThis.location }) {
   const mode = MODES[racine.dataset.boutique] ?? MODES.kits
+  // Mot des compteurs : celui du mode, sauf si la page en donne un autre (data-mot sur la racine).
+  const motPage = (racine.dataset.mot ?? '').trim()
+  const mot = motPage || mode.mot
+  const vide = motPage ? `Aucun ${motPage} n'est proposé` : mode.vide
   let f = filtresDepuisUrl(loc?.search ?? '')
   const q = (s) => racine.querySelector(s)
   const qa = (s) => [...racine.querySelectorAll(s)]
@@ -406,8 +412,8 @@ export function creerBoutique({ racine, catalogue: c, document: doc = document, 
       }
     }
     const n = visibles.length, total = mode.articles(c).filter(vivant).length
-    texte(q('[data-champ="compteur"]'), `${pluriel(n, mode.mot)} sur ${total}`)
-    texte(q('[data-champ="compteur-haut"]'), pluriel(n, mode.mot))
+    texte(q('[data-champ="compteur"]'), `${pluriel(n, mot)} sur ${total}`)
+    texte(q('[data-champ="compteur-haut"]'), pluriel(n, mot))
     montrer(q('[data-bloc="aucun-resultat"]'), n === 0)
     if (n === 0) texte(q('[data-champ="justification"]'), justification())
     rendrePagination(nbPages)
@@ -443,7 +449,7 @@ export function creerBoutique({ racine, catalogue: c, document: doc = document, 
     if (f.kit.length) bouts.push(`pour le ${f.kit.map((s) => c.par.kits.get(s)?.nom ?? s).join(' ou le ')}`)
     if (f.budget.length) bouts.push('dans cette fourchette de prix')
     if (f.recherche) bouts.push(`pour « ${f.recherche} »`)
-    return `${mode.vide} ${bouts.join(', ') || 'avec ces critères'}. ${mode.fin}`
+    return `${vide} ${bouts.join(', ') || 'avec ces critères'}. ${mode.fin}`
   }
 
   /* ---- rail : cases, compteurs, chips, état ---- */

@@ -91,6 +91,7 @@ Drawers (résumé, détail d'option, comparateur de kits), nuanciers avec décor
 | Sélecteur | Rôle |
 |---|---|
 | `[data-boutique="kits"\|"produits"]` | Racine (le `container-medium` de la section Filtre) ; la valeur choisit le mode (`MODES` dans `boutique.js`) |
+| `[data-mot="équipement"]` | Facultatif, sur la racine : mot des compteurs (`compteur`, `compteur-haut`) et du message vide à la place de celui du mode. Posé sur /boutique/pieces-et-electricite ; sans lui, « accessoire » |
 | `[data-carte="produit"] data-produit` | Carte d'un accessoire (liste CMS Config · Options filtrée sur Catégorie boutique = Accessoires), mêmes `[data-champ]` que la carte kit |
 | `[data-filtre="type"\|"kit"] [data-valeur]` | Page Accessoires : Type (slug de la section) et Compatible avec mon kit (slug du kit) remplacent Agencement / Finition |
 | `[data-tuile-edito="6"]` | Tuile éditoriale : déplacée après la 6e carte visible, masquée s'il y a 6 cartes ou moins |

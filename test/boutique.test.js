@@ -267,6 +267,17 @@ describe('règles accessoires', () => {
 
 describe('page Accessoires', () => {
   beforeEach(pageProduits)
+  it('prend le mot des compteurs dans data-mot quand la page en donne un', () => {
+    const racine = document.querySelector('[data-boutique]')
+    racine.dataset.mot = 'équipement'
+    const haut = document.createElement('span')
+    haut.dataset.champ = 'compteur-haut'
+    racine.prepend(haut)
+    creerBoutique({ racine, catalogue: c, document, ...faux() }).rendre()
+    const total = accessoires.length
+    expect(document.querySelector('[data-champ="compteur"]').textContent).toBe(`${total} équipements sur ${total}`)
+    expect(haut.textContent).toBe(`${total} équipements`)
+  })
   it('pagine par 12, place la tuile après la 6e carte, et filtre', () => {
     const app = creerBoutique({ racine: document.querySelector('[data-boutique]'), catalogue: c, document, ...faux() })
     app.rendre()
