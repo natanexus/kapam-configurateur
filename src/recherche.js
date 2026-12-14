@@ -124,10 +124,17 @@ function montrerEtat(racine, etat) {
   racine.setAttribute('data-etat', etat)
 }
 
+/** Texte d'invite de secours : `data-placeholder` quand le champ Webflow n'en a pas. */
+function inviter(champ) {
+  const texte = champ?.getAttribute('data-placeholder')
+  if (champ && texte && !champ.getAttribute('placeholder')) champ.setAttribute('placeholder', texte)
+}
+
 /* ---------- Page de résultats ---------- */
 
 export function creerPage({ racine, document, window }) {
   const champ = racine.querySelector('[data-recherche-champ]')
+  inviter(champ)
   const index = lireIndex(racine)
   const filtres = [...racine.querySelectorAll('[data-filtre-type]')]
   const etat = { requete: '', type: 'tout', affiches: PAR_PAGE }
@@ -251,6 +258,7 @@ export function creerPage({ racine, document, window }) {
 
 export function creerPanneau({ racine, document, window, chargerIndex }) {
   const champ = racine.querySelector('[data-recherche-champ]')
+  inviter(champ)
   const liste = racine.querySelector('[data-liste="suggestions"]')
   const gabarit = racine.querySelector('[data-gabarit="suggestion"]')
   const page = racine.getAttribute('data-page') || '/recherche'

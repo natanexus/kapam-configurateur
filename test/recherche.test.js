@@ -230,3 +230,11 @@ describe('vocabulaire', () => {
     expect(SRC).not.toMatch(/panier|commande|caisse|acheter|\bachat/i)
   })
 })
+
+describe('texte d\'invite de secours', () => {
+  it('reprend data-placeholder quand le champ n\'a pas de placeholder', () => {
+    document.body.innerHTML = '<div data-recherche="panneau"><input data-recherche-champ data-placeholder="Rechercher un kit…"></div>'
+    creerPanneau({ racine: document.querySelector('[data-recherche]'), document, window, chargerIndex: () => [] })
+    expect(document.querySelector('input').getAttribute('placeholder')).toBe('Rechercher un kit…')
+  })
+})
