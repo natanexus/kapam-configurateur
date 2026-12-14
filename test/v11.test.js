@@ -708,7 +708,7 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(blocs).toEqual(['recap', 'completer', 'reassurance', 'sauvegarde'])
     const r = $('[data-bloc="reassurance"]')
     expect(r.classList.contains('masque')).toBe(false)
-    expect([...r.children].map((x) => x.textContent)).toEqual(CONFIG.REASSURANCE)
+    expect([...r.children].map((x) => (x.lastElementChild ?? x).textContent)).toEqual(CONFIG.REASSURANCE)
     app.rendre()
     expect($$('[data-bloc="reassurance"]').length).toBe(1)
     const email = $('[data-bloc="sauvegarde"] [data-sauver="email"]')
@@ -728,6 +728,17 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect($('[data-sauver-champ="lien"]', form).value).toMatch(/#config=/)
     expect($('[data-sauver-champ="recapitulatif"]').value.length).toBeGreaterThan(10)
     expect(app.etat().coordonnees.email).toBe('essai@exemple.test')
+  })
+
+  it('récapitulatif sans les éléments natifs : le script remet l’ordre et crée la réassurance', () => {
+    jusquA21()
+    clic('[data-liste="kits"] [data-kit]'); finitionLibre().click()
+    const sauv = $('[data-bloc="sauvegarde"]')
+    $('[data-bloc="reassurance"]').remove(); sauv.after($('[data-bloc="completer"]'))
+    app.rendre()
+    const blocs = $$('[data-groupe="recap"] [data-bloc]').map((b) => b.dataset.bloc).filter((b) => ['recap', 'completer', 'reassurance', 'sauvegarde'].includes(b))
+    expect(blocs).toEqual(['recap', 'completer', 'reassurance', 'sauvegarde'])
+    expect([...$('[data-bloc="reassurance"]').children].map((x) => x.textContent)).toEqual(CONFIG.REASSURANCE)
   })
 
   it('aucun mot interdit dans les textes rendus', () => {
