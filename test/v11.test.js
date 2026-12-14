@@ -93,7 +93,16 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     clic('[data-onglet="accessoires"]')
     expect(visible($('[data-groupe="accessoires"] > [data-corps]'))).toBe(true)
     expect(visible($('[data-groupe="kit"] > [data-corps]'))).toBe(false)
-    expect($$('[data-groupe="accessoires"] [data-sous]').length).toBeGreaterThan(0)
+    expect($$('[data-groupe="accessoires"] [data-sous]').length).toBeGreaterThan(1)
+    // toutes les zones fermées à l'arrivée ; en ouvrir une referme celle qui était ouverte
+    const ouvertes = () => $$('[data-groupe="accessoires"] [data-sous]').filter((z) => visible(z.querySelector('[data-corps]'))).map((z) => z.dataset.sous)
+    expect(ouvertes()).toEqual([])
+    const [zoneA, zoneB] = $$('[data-groupe="accessoires"] [data-sous]').map((z) => z.dataset.sous)
+    const basculer = (cle) => document.querySelector(`[data-groupe="accessoires"] [data-sous="${cle}"] [data-action="basculer-sous"]`).click()
+    basculer(zoneB)
+    expect(ouvertes()).toEqual([zoneB])
+    basculer(zoneA)
+    expect(ouvertes()).toEqual([zoneA])
     const ligne = $$('[data-groupe="accessoires"] [data-liste="sous-groupes"] [data-option]').find((l) => visible(l) && !l.classList.contains('bloque') && !l.classList.contains('inclus'))
     expect(ligne).toBeTruthy()
     const slug = ligne.dataset.option

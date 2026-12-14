@@ -356,7 +356,6 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
   function sousSections(g, items) {
     const rubriques = SOUS_SECTIONS[g].concat([SOUS_AUTRES[g]]).filter((r) => items.some((x) => x.s === r.id))
-    if (!rubriques.some((r) => r.id === etat.ui.sous) && etat.ui.groupe === g && etat.ui.sous !== '') etat.ui.sous = rubriques[0]?.id ?? null
     return rubriques.map((r) => {
       const its = items.filter((x) => x.s === r.id)
       const c = gab('sous-groupe'), ouvert = etat.ui.sous === r.id
