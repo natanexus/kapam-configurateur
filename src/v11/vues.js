@@ -234,6 +234,18 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     return { sans, avec, defaut, lib: lib.charAt(0).toUpperCase() + lib.slice(1) }
   }
 
+  /** Fin de la rubrique Couleurs : le décor des murs et des sols se choisit dans Préparation intérieure (prototype v11).
+   *  Gabarit Webflow « murs-sols » s'il existe, sinon un paragraphe aux classes de la page. */
+  function renvoiMursSols() {
+    if ($('[data-gabarit="murs-sols"]', gabarits)) return gab('murs-sols')
+    const p = doc.createElement('p'); p.className = 'cfg_sous'; p.dataset.bloc = 'murs-sols'
+    const a = doc.createElement('a'); a.className = 'cfg_lien-petit'; a.href = '#'; a.setAttribute('type', 'button')
+    a.dataset.allerGroupe = 'preparation'; a.dataset.sous = 'p:decoration'; a.textContent = 'Voir murs et sols ›'
+    p.append('Murs et sols : dans Préparation intérieure. ', a)
+    accessibles(p)
+    return p
+  }
+
   function segments(o) {
     const best = etat.finition === 'best'
     const choix = R.versionsChoix(o, etat, cat), cases = R.versionsCases(o, etat, cat)
@@ -580,6 +592,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       else { const n = gab('note'); n.textContent = `En ${f.nom}, les coloris de stratifié ne sont pas proposés : ils existent en finition Best.`; nuanciers.push(n) }
       if (best && etat.options[SLUG_BICOLORE]) nuanciers.push(nuancier('stratifie2', 'Deuxième stratifié'))
       nuanciers.push(nuancier('literie', 'Housses de literie'))
+      nuanciers.push(renvoiMursSols())
     }
     remplir(liste('nuanciers'), nuanciers)
 
@@ -1370,7 +1383,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       return
     }
     if (ds.proposition === 'oui' || ds.proposition === 'non') { repondreProposition(ds.proposition === 'oui'); return }
-    if (ds.allerGroupe !== undefined) { fermerModale(t.closest('dialog')); resumeOuvert = false; ouvrirGroupe(ds.allerGroupe); return }
+    if (ds.allerGroupe !== undefined) { fermerModale(t.closest('dialog')); resumeOuvert = false; ouvrirGroupe(ds.allerGroupe, ds.sous); return }
     if (ds.sauver !== undefined) { if (ds.sauver === 'lien') copierLien(); else if (ds.sauver === 'partager') partagerConfig(); else if (ds.sauver === 'pdf') telechargerPdf(); return }
     if (t.classList.contains('bloque') && ds.option === undefined) return
     if (ds.situation !== undefined) { etat.situation = ds.situation; etat.demande = null; rendre(); return }

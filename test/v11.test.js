@@ -9,6 +9,7 @@ import { indexer } from '../src/catalogue.js'
 import * as R from '../src/regles.js'
 import { creerApp } from '../src/v11/vues.js'
 import { euros } from '../src/format.js'
+import { SLUG_BICOLORE as CONFIG_SLUG_BICOLORE } from '../src/config.js'
 import { normaliser as nuanciersDe, depuisCms, completer } from '../src/v11/nuanciers.js'
 import { lireCatalogue } from '../src/lecture-cms.js'
 import { LEXIQUE, poserLexique } from '../src/v11/lexique.js'
@@ -124,6 +125,21 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(Object.keys(app.etat().options).length).toBeGreaterThan(1)
   })
 
+  it('2.1 : Couleurs en Best, ligne « Mobilier bicolore » et lien « Voir murs et sols » vers Préparation', () => {
+    kitEtFinition()
+    if (app.etat().finition !== 'best') app.remplacer({ ...app.etat(), finition: 'best' })
+    clic('[data-onglet="couleurs"]')
+    const bicolore = document.querySelector(`[data-groupe="couleurs"] [data-option="${CONFIG_SLUG_BICOLORE}"]`)
+    expect(bicolore).toBeTruthy()
+    expect(bicolore.classList.contains('bloque')).toBe(false)
+    const lien = document.querySelector('[data-groupe="couleurs"] [data-bloc="murs-sols"] [data-aller-groupe="preparation"]')
+    expect(lien.textContent).toBe('Voir murs et sols ›')
+    lien.click()
+    expect(app.etat().ui.groupe).toBe('preparation')
+    expect(app.etat().ui.sous).toBe('p:decoration')
+    expect(visible($('[data-groupe="preparation"] [data-sous="p:decoration"] [data-corps]'))).toBe(true)
+  })
+
   it('2.1 : deux versions « Sans X » / « Avec X » deviennent un ajout « + X + écart »', () => {
     kitEtFinition()
     const e = app.etat()
@@ -156,31 +172,8 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(app.etat().versions[o.slug]).toBe(sans.slug)
   })
 
-  it('2.1 : formules, pose atelier, recherche, volet, puis 3.1', () => {
+  it('2.1 : panneau (i), versions choisies depuis le panneau et bouton « Voir dans le van »', () => {
     kitEtFinition()
-    clic('[data-onglet="montage"]')
-    expect($$('[data-liste="formules"] [data-montage]').length).toBe(3)
-    clic('[data-montage="atelier"]')
-    expect(app.etat().montage).toBe('atelier')
-    expect($('[data-vasp]')).toBeTruthy()
-    const d = R.devis(app.etat(), cat)
-    expect(d.lignes.some((l) => l.type === 'montage')).toBe(true)
-    expect($('[data-barre="total"]').textContent).toContain(euros(d.total))
-
-    const champ = $('[data-recherche]')
-    champ.value = 'frigo'
-    champ.dispatchEvent(new Event('input', { bubbles: true }))
-    const trouves = $$('[data-etape="2.1"] [data-nom]').filter((el) => !el.classList.contains('masque'))
-    expect(trouves.length).toBeGreaterThan(0)
-    expect(trouves.every((el) => /frigo|refrigerateur/.test(el.dataset.nom))).toBe(true)
-    clic('[data-action="effacer-recherche"]')
-
-    clic('[data-onglet="autonomie"]')
-    $('[data-groupe="autonomie"] [data-action="volet"]').click()
-    expect($('[data-zone="volet"]').classList.contains('ouvert')).toBe(true)
-    clic('[data-action="fermer-volet"]')
-    expect($('[data-zone="volet"]').classList.contains('ouvert')).toBe(false)
-
     // panneau (i) : les versions de l'option s'y choisissent, et « Voir dans le van » n'apparaît que si la 3D a la pièce
     const avecVersions = cat.options.find((o) => R.versionsChoix(o, app.etat(), cat).length + R.versionsCases(o, app.etat(), cat).length > 0
       && !app.etat().options[o.slug] && R.disponibilite(o, app.etat(), cat).etat === 'ok')
@@ -206,6 +199,33 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
       delete window.kapam3d
       clic('[data-action="fermer-volet"]')
     }
+  })
+
+  it('2.1 : formules, pose atelier, recherche, volet, puis 3.1', () => {
+    kitEtFinition()
+    clic('[data-onglet="montage"]')
+    expect($$('[data-liste="formules"] [data-montage]').length).toBe(3)
+    clic('[data-montage="atelier"]')
+    expect(app.etat().montage).toBe('atelier')
+    expect($('[data-vasp]')).toBeTruthy()
+    const d = R.devis(app.etat(), cat)
+    expect(d.lignes.some((l) => l.type === 'montage')).toBe(true)
+    expect($('[data-barre="total"]').textContent).toContain(euros(d.total))
+
+    const champ = $('[data-recherche]')
+    champ.value = 'frigo'
+    champ.dispatchEvent(new Event('input', { bubbles: true }))
+    const trouves = $$('[data-etape="2.1"] [data-nom]').filter((el) => !el.classList.contains('masque'))
+    expect(trouves.length).toBeGreaterThan(0)
+    expect(trouves.every((el) => /frigo|refrigerateur/.test(el.dataset.nom))).toBe(true)
+    clic('[data-action="effacer-recherche"]')
+
+    clic('[data-onglet="autonomie"]')
+    $('[data-groupe="autonomie"] [data-action="volet"]').click()
+    expect($('[data-zone="volet"]').classList.contains('ouvert')).toBe(true)
+    clic('[data-action="fermer-volet"]')
+    expect($('[data-zone="volet"]').classList.contains('ouvert')).toBe(false)
+
 
     clic('[data-onglet="recap"]')
     expect($('[data-action="suivant"] span').textContent).toBe('Suivante : Coordonnées')
