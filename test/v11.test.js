@@ -124,6 +124,32 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect(Object.keys(app.etat().options).length).toBeGreaterThan(1)
   })
 
+  it('2.1 : deux versions « Sans X » / « Avec X » deviennent un ajout « + X + écart »', () => {
+    kitEtFinition()
+    const e = app.etat()
+    const o = cat.options.find((x) => {
+      const v = R.versionsChoix(x, e, cat)
+      return v.length === 2 && v.some((y) => /^sans\s/i.test(y.nom)) && v.some((y) => /^avec\s/i.test(y.nom)) && R.disponibilite(x, e, cat).etat === 'ok'
+    })
+    expect(o).toBeTruthy()
+    const [sans, avec] = ['sans', 'avec'].map((m) => R.versionsChoix(o, e, cat).find((y) => new RegExp('^' + m + '\\s', 'i').test(y.nom)))
+    if (!e.options[o.slug]) app.basculerOption(o.slug)
+    const ligne = () => document.querySelector(`[data-etape="2.1"] [data-option="${o.slug}"] [data-ajout]`)
+    expect(ligne()).toBeTruthy()
+    expect(app.etat().versions[o.slug]).toBe(sans.slug)
+    const ajouter = ligne().querySelector('[data-champ="ajouter"]')
+    const montre = (el) => !el.classList.contains('masque')      // la zone peut être repliée : on regarde l'élément seul
+    expect(montre(ajouter)).toBe(true)
+    expect(ajouter.textContent.replace(/\s+/g, ' ')).toContain(avec.nom.replace(/^avec\s+/i, '').slice(1))
+    ajouter.click()
+    expect(app.etat().versions[o.slug]).toBe(avec.slug)
+    expect(montre(ligne().querySelector('[data-champ="ajouter"]'))).toBe(false)
+    const retirer = ligne().querySelector('[data-champ="retirer"]')
+    expect(montre(retirer)).toBe(true)
+    retirer.click()
+    expect(app.etat().versions[o.slug]).toBe(sans.slug)
+  })
+
   it('2.1 : formules, pose atelier, recherche, volet, puis 3.1', () => {
     kitEtFinition()
     clic('[data-onglet="montage"]')

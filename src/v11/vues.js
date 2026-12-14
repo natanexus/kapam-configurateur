@@ -223,9 +223,31 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     return `${a.prefixe === 'à partir de' ? 'dès' : '+'} ${eurosOu(a.montant)}`
   }
 
+  /** Deux versions « Sans X » / « Avec X » : un seul ajout « + X + 49 € », comme dans le prototype. */
+  function ajoutBinaire(choix) {
+    if (choix.length !== 2) return null
+    const sans = choix.find((x) => /^sans\s/i.test(x.nom)), avec = choix.find((x) => /^avec\s/i.test(x.nom))
+    if (!sans || !avec) return null
+    const lib = avec.nom.replace(/^avec\s+/i, '')
+    return { sans, avec, lib: lib.charAt(0).toUpperCase() + lib.slice(1) }
+  }
+
   function segments(o) {
     const best = etat.finition === 'best'
     const choix = R.versionsChoix(o, etat, cat), cases = R.versionsCases(o, etat, cat)
+    const b = cases.length ? null : ajoutBinaire(choix)
+    if (b) {
+      const prix = (x) => (best && R.num(x.prixBest) ? x.prixBest : R.num(x.prixTtc) ? x.prixTtc : 0)
+      const ecart = prix(b.avec) - prix(b.sans), pris = etat.versions[o.slug] === b.avec.slug
+      const c = gab('ajout-variante'); c.dataset.ajout = b.avec.slug
+      for (const l of $$('[data-champ="libelle"]', c)) l.textContent = b.lib
+      texteOuRien(c, 'ecart', ecart > 0 ? `+ ${euros(ecart)}` : '')
+      const ajouter = $('[data-champ="ajouter"]', c), retirer = $('[data-champ="retirer"]', c)
+      if (ajouter) { ajouter.dataset.version = b.avec.slug; ajouter.setAttribute('aria-label', `Ajouter : ${b.lib}`) }
+      if (retirer) { retirer.dataset.version = b.sans.slug; retirer.setAttribute('aria-label', `Retirer : ${b.lib}`) }
+      montrer(ajouter, !pris); montrer($('[data-champ="ajoute"]', c), pris); montrer(retirer, pris)
+      return [c]
+    }
     const un = (x, attr, prix, sel) => {
       const b = gab('segment')
       b.dataset[attr] = x.slug
@@ -261,7 +283,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const suite = $('[data-champ="suite"]', c)
     const segs = selectionne ? segments(o) : []
     montrer(suite, segs.length > 0)
-    if (segs.length) { texte(c, 'libelle-suite', o.titreVersions || 'Version'); remplir(liste('segments', c), segs) }
+    if (segs.length) { texteOuRien(c, 'libelle-suite', 'ajout' in segs[0].dataset ? '' : o.titreVersions || 'Version'); remplir(liste('segments', c), segs) }
     $('[data-action="volet"]', c)?.setAttribute('aria-expanded', String(voletSlug === o.slug))
     return c
   }
@@ -910,7 +932,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     // Versions et ajouts (« + Réchaud gaz + 49 € ») : mêmes segments que dans la ligne, choisis depuis le panneau.
     const segs = d.etat === 'ok' && !vasp ? segments(o) : []
     montrer(c('versions'), segs.length > 0); montrer(c('alerte'), false)
-    if (segs.length) { mettre('libelle-versions', o.titreVersions || 'Version'); remplir(liste('versions', volet), segs) }
+    if (segs.length) { mettre('libelle-versions', 'ajout' in segs[0].dataset ? '' : o.titreVersions || 'Version'); remplir(liste('versions', volet), segs) }
     image(c('photo'), o.visuel, o.nom); montrer(c('photo'), !!o.visuel)
     montrer($('[data-action="volet-3d"]', volet), !vasp && !!scene3d()?.lie?.(id3d(o.slug)))
     const b = $('[data-action="volet-basculer"]', volet)
