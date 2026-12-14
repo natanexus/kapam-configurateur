@@ -205,6 +205,27 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     }
   })
 
+  it('2.1 : Montage, liste sous « Posé par l\'atelier » et tableau « Détail de la pose atelier » déplié', () => {
+    kitEtFinition()
+    clic('[data-onglet="montage"]')
+    const atouts = $$('[data-liste="formules"] [data-montage="atelier"] [data-liste="atouts"] > *').map((x) => x.textContent)
+    expect(atouts).toEqual(CONFIG.ATOUTS_ATELIER)
+    expect($$('[data-liste="formules"] [data-montage="soi-meme"] [data-liste="atouts"] > *').length).toBe(0)
+    const detail = () => $('[data-liste="formules"] [data-bloc="detail-pose"]')
+    expect(detail().open).toBe(true)
+    expect(detail().previousElementSibling.dataset.montage).toBe('atelier')
+    const lm = R.estimation('atelier', app.etat(), cat).lignes.find((l) => l?.type === 'montage')
+    const lignes = [...detail().querySelectorAll('[data-liste="postes"] > *')].map((x) => [x.querySelector('[data-champ="libelle"]').textContent.trim(), x.querySelector('[data-champ="montant"]').textContent.trim()])
+    expect(lignes.length).toBe(1 + lm.postes.length)
+    expect(lignes[0][1]).toBe(euros(lm.montantPose))
+    expect(lignes.slice(1).map((l) => l[0])).toEqual(lm.postes.map((p) => p.nom))
+    expect(detail().querySelector('[data-champ="note"]').textContent).toMatch(/^Montage : .+ jusqu'à .+\.$/)
+    // replié par le visiteur : il le reste après un nouveau rendu
+    detail().open = false; detail().dispatchEvent(new window.Event('toggle'))
+    clic('[data-montage="atelier"]')
+    expect(detail().open).toBe(false)
+  })
+
   it('2.1 : formules, pose atelier, recherche, volet, puis 3.1', () => {
     kitEtFinition()
     clic('[data-onglet="montage"]')

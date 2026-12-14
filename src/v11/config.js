@@ -133,6 +133,11 @@ export const FORMULES = [
   { id: 'atelier', nom: "Posé par l'atelier", sous: 'Vous récupérez un van terminé, prêt à partir.' },
   { id: 'conseil', nom: 'Je ne sais pas encore, conseillez-moi', sous: 'Un conseiller Kapam vous aide à choisir. Le devis présentera les deux formules.' },
 ]
+/** Sous « Posé par l'atelier » : ce que seule cette formule permet (prototype v11). */
+export const ATOUTS_ATELIER = [
+  'Homologation VASP possible (uniquement avec cette formule)',
+  "Vitrage, store, attelage et chauffage posés par l'atelier",
+]
 export const LIB_MONTAGE_COURT = { 'soi-meme': 'En kit', atelier: 'Pose atelier', conseil: 'Montage à définir' }
 export const LIB_MONTAGE = { 'soi-meme': 'En kit, monté par vous', atelier: "Posé par l'atelier", conseil: 'À définir avec un conseiller' }
 

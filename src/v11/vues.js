@@ -11,7 +11,7 @@ import { slugifier } from '../catalogue.js'
 import { coder } from './partage.js'
 import {
   ETAPES, GROUPES, SOUS_SECTIONS, SOUS_AUTRES, ONGLET_ID, ONGLET_DE_SECTION, CHOIX_EXCLUSIFS, PACKS,
-  FORMULES, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
+  FORMULES, ATOUTS_ATELIER, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
   EXEMPLES, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE, RECOMMANDES, COMPOSITION_KIT, INCLUS_COMMUN } from './config.js'
 import { LEXIQUE, poserLexique } from './lexique.js'
 import { imprimerRecap } from './impression.js'
@@ -746,6 +746,43 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
   const optionsAtelier = () => cat.options.filter((o) => etat.options[o.slug] && o.montage === 'atelier' && o.section !== SECTION_SERVICES)
 
+  /** Liste sous « Posé par l'atelier » : [data-liste="atouts"] du gabarit s'il existe, sinon une liste aux classes de la page. */
+  function poserAtouts(carte) {
+    let l = $('[data-liste="atouts"]', carte)
+    if (!l) {
+      l = doc.createElement('span'); l.className = 'cfg_liste-ok'; l.dataset.liste = 'atouts'; l.setAttribute('role', 'list'); l.style.display = 'block'
+      const apres = $('[data-champ="prep"]', carte)
+      if (apres) apres.after(l); else ($('.cfg_choix-corps', carte) ?? carte).appendChild(l)
+    }
+    remplir(l, ATOUTS_ATELIER.map((t) => {
+      const li = doc.createElement('span'); li.className = 'cfg_liste-ok-ligne'; li.setAttribute('role', 'listitem'); li.style.display = 'block'; li.textContent = t
+      return li
+    }))
+  }
+
+  let detailPoseOuvert = true      // déplié par défaut ; on garde le choix du visiteur d'un rendu à l'autre
+  /** « Détail de la pose atelier » : montage au palier atteint, puis chaque poste de préparation du fourgon, et les paliers. */
+  function detailPose(lm) {
+    if (!lm) return null
+    let c
+    if ($('[data-gabarit="detail-pose"]', gabarits)) c = gab('detail-pose')
+    else {
+      c = doc.createElement('details'); c.className = 'cfg_inclus'
+      const t = doc.createElement('summary'); t.className = 'cfg_inclus-titre'; t.textContent = 'Détail de la pose atelier'
+      const lignes = doc.createElement('div'); lignes.className = 'cfg_recap'; lignes.dataset.liste = 'postes'
+      const note = doc.createElement('p'); note.className = 'cfg_sous'; note.dataset.champ = 'note'
+      c.append(t, lignes, note)
+    }
+    c.dataset.bloc = 'detail-pose'
+    c.open = detailPoseOuvert
+    c.addEventListener('toggle', () => { detailPoseOuvert = c.open })
+    const ligne = (libelle, montant) => { const x = gab('recap-ligne'); texte(x, 'libelle', libelle); texteOuRien(x, 'detail', ''); texte(x, 'montant', eurosOu(montant)); return x }
+    remplir(liste('postes', c), [ligne(`${lm.nom} (selon le montant du devis)`, lm.montantPose), ...lm.postes.map((p) => ligne(p.nom, p.montant))])
+    const paliers = R.paliersMontage(cat).map((p) => (p.max === Infinity ? `${euros(p.prix)} au-delà de ${euros(p.min)}` : `${euros(p.prix)} jusqu'à ${euros(p.max)}`)).join(', ')
+    texteOuRien(c, 'note', paliers ? `Montage : ${paliers}.` : '')
+    return c
+  }
+
   function blocMontage() {
     const cleEnMain = R.estimation('atelier', etat, cat)
     const lm = cleEnMain.lignes.find((l) => l?.type === 'montage')
@@ -761,8 +798,11 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
         : fo.prep)
       texteOuRien(c, 'alerte', fo.id !== 'atelier' ? alerte : '')
       etatChoix(c, { selectionne: etat.montage === fo.id })
+      if (fo.id === 'atelier') poserAtouts(c)
       return c
     })
+    const detail = detailPose(lm)
+    if (detail) out.splice(FORMULES.findIndex((fo) => fo.id === 'atelier') + 1, 0, detail)
     const w = R.optVasp(cat)
     if (etat.montage === 'atelier' && w) {
       const c = ligneOption(w, { etat: 'ok' })
