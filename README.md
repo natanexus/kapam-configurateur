@@ -91,6 +91,15 @@ Attributs posés par le script sur les clones : `data-marque`, `data-vehicule`, 
 
 Drawers (résumé, détail d'option, comparateur de kits), nuanciers avec décors quand Willy fournit références et photos, lot mobile.
 
+## Navigation et en-tête de la v11 (15/12/2026)
+
+- `.config_header` (bloc Webflow en tête de page) : le script remplace son contenu par le logo Kapam (lien vers l'accueil), les étapes Véhicule / Aménagement / Coordonnées (ordinateur ; une étape faite se rouvre d'un clic) et « Une question ? » (lien vers /contact). Le texte posé dans le Designer n'est plus affiché.
+- Lien de retour au-dessus du titre (`.cfg_retour-etape`, `data-action="retour-etape"`) : créé par le script dans `.cfg_tete` et dans `.config_step_head` ; libellé selon l'étape précédente (« Toutes les marques », « Véhicule : … », « Votre configuration »).
+- Bouton retour de la barre : rubrique précédente à l'étape 2.1 (libellé = nom court de la rubrique), sinon l'étape précédente ; masqué en 1.1.
+- Historique : une entrée par étape (`history.state.kapamEtape`) ; le bouton précédent du navigateur revient à l'étape d'avant.
+- Titres d'étape (`data-titre-etape`) : `{marque}` est remplacé, comme dans `data-chapo-etape`.
+- Ordinateur (≥ 992 px) : la barre devient le pied de la colonne de droite (prix, mention, « Détail du devis », retour et suivant) et la 3D prend toute la hauteur ; styles dans `src/v11/styles.js`.
+
 ## Contrat avec les pages boutique « Kits d'aménagement » (/boutique/kits-amenagement) et « Accessoires » (/boutique/accessoires)
 
 `dist/boutique.js` partage `lecture-cms.js`, `catalogue.js`, `regles.js` et `format.js` avec le configurateur : même zone `[data-cms-donnees]` (marques, véhicules + kits imbriqués, longueurs, grille, groupes), mêmes attributs.

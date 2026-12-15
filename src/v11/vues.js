@@ -19,6 +19,7 @@ import { imprimerRecap } from './impression.js'
 import { idDe as id3d } from './scene3d.js'
 import { resumePourListe } from '../devis-liste.js'
 import { barrerDedans, libelleRemise } from '../remise.js'
+import { construireEntete, PAS, pasDe } from './entete.js'
 
 /* ------------------------------------------------------------ outils DOM --- */
 
@@ -456,9 +457,15 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     visuel?.classList.toggle('vue-12', i === 1); visuel?.classList.toggle('vue-21', i === 2)
     const etape = $(`[data-etape="${e}"]`, racine)
     const titre = $('[data-titre]', racine), chapo = $('[data-chapo]', racine)
-    if (titre && etape?.dataset.titreEtape) { titre.textContent = etape.dataset.titreEtape; titre.classList.toggle('compact', i === 2) }
+    if (titre && etape?.dataset.titreEtape) { titre.textContent = etape.dataset.titreEtape.replace('{marque}', nomMarque(etat.marque)); titre.classList.toggle('compact', i === 2) }
     if (chapo && etape?.dataset.chapoEtape) chapo.textContent = etape.dataset.chapoEtape.replace('{marque}', nomMarque(etat.marque))
     montrer($('[data-action="recommencer"]', racine), i === 2)
+    // Lien de retour au-dessus du titre (piste 2A du 15/12) : il dit où il ramène.
+    const cible = etapePrecedente()
+    for (const l of liensRetour) {
+      montrer(l, cible !== null)
+      const t = $('[data-champ="retour-etape"]', l); if (t && cible !== null) t.textContent = libelleEtape(cible, i)
+    }
   }
 
   function rendre11() {
@@ -1005,18 +1012,27 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const bouts = [k ? R.nomKit(k, etat, cat) : null, f?.nom, x ? nomVehicule(x) : null,
       l && l.gabarit !== 'sans-objet' ? l.etiquette : null, k && f ? LIB_MONTAGE_COURT[etat.montage] : null].filter(Boolean)
     if (b('config')) b('config').textContent = bouts.length ? bouts.join(' · ') : 'Configuration en cours'
-    const chiffre = !etat.demande && (i === 2 || i === 3) && d.lignes.length > 0
+    // Le prix reste affiché quand on revient au véhicule avec une configuration chiffrée (15/12).
+    const chiffre = !etat.demande && (i === 2 || i === 3 || (i < 2 && pret())) && d.lignes.length > 0
     // Kit choisi, finition pas encore : le prix de départ du kit (« dès … »), jamais « 0 € ».
     const depart = !etat.demande && i === 2 && k && !f
     const mini = depart ? R.prixKitMini(etat, cat, k.slug) : null
     const total = depart ? (R.num(mini) ? `dès ${euros(mini)}` : TEXTES.prixACompleter)
-      : !chiffre ? '—' : d.total === 0 ? (d.incomplet ? TEXTES.prixACompleter : '—') : eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : '')
+      : !chiffre ? '' : d.total === 0 ? (d.incomplet ? TEXTES.prixACompleter : '') : eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : '')
     const detaille = chiffre && !depart
-    if (b('total')) b('total').textContent = total
-    if (b('decompo')) b('decompo').textContent = (detaille && decomposition(d) ? decomposition(d) + ' · ' : '') + TEXTES.mention
-    montrer($('[data-action="detail"]', racine), detaille)
+    // Sans prix : rien plutôt qu'un tiret. Sous le prix, la seule mention ; la décomposition est dans le détail du devis (15/12).
+    if (b('total')) { b('total').textContent = total; montrer(b('total'), !!total) }
+    if (b('decompo')) b('decompo').textContent = TEXTES.mention
+    // Le lien de la barre (le premier [data-action="detail"] de la page est celui de l'étape Coordonnées).
+    montrer($('[data-zone="barre"] [data-action="detail"]', racine) ?? $('[data-action="detail"]', racine), detaille)
     const prec = $('[data-action="precedent"]', racine), suiv = $('[data-action="suivant"]', racine)
-    if (prec) { etatChoix(prec, { bloque: i <= 0 }); montrer(prec, i < 4) }
+    if (prec) {
+      // Le retour dit où il mène : rubrique précédente à l'étape Aménagement, sinon l'étape précédente (15/12).
+      montrer(prec, i > 0 && i < 4); etatChoix(prec, { bloque: i <= 0 })
+      const lib = libellePrecedent()
+      const sp = $('.cfg_barre-lib', prec); if (sp) sp.textContent = lib
+      prec.setAttribute('aria-label', `Retour\u00a0: ${lib}`)
+    }
     if (suiv) {
       montrer(suiv, i < 4)
       const gs = groupeSuivant()
@@ -1090,7 +1106,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const r = $('[data-zone="resume"]', racine)
     if (!r) { resumeOuvert = false; return }
     r.classList.toggle('ouvert', resumeOuvert); r.setAttribute('aria-hidden', String(!resumeOuvert))
-    $('[data-action="detail"]', racine)?.setAttribute('aria-expanded', String(resumeOuvert))
+    const lienDetail = $('[data-zone="barre"] [data-action="detail"]', racine) ?? $('[data-action="detail"]', racine)
+    lienDetail?.setAttribute('aria-expanded', String(resumeOuvert))
     for (const t of $$('[data-champ="total"]', r)) t.textContent = eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : '')
     const k = R.kit(etat, cat)
     // Volet Résumé : visuel entier (contain). Étape Coordonnées : il remplit son cadre (cover), ou selon data-ajustement.
@@ -1406,6 +1423,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (focus) $(focus, racine)?.focus?.({ preventScroll: true })
     if (etapeAffichee !== null && etapeAffichee !== etat.etape) { doc.defaultView?.scrollTo?.({ top: 0 }); const p = $('[data-zone="panneau"]', racine); if (p) p.scrollTop = 0 }
     etapeAffichee = etat.etape
+    rendreEntete(); suivreHistorique()
     racine.dispatchEvent(new doc.defaultView.CustomEvent('kapam:configuration', { detail: { etat: structuredClone(etat), devis: d } }))
   }
 
@@ -1427,6 +1445,117 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   /* ----------------------------------------------------------- évènements --- */
 
   function allerA(i) { etat.etape = Math.max(0, Math.min(ETAPES.length - 1, i)); rendre() }
+
+  /* ------------------------------------------------- navigation (15/12) --- */
+  /* Pistes validées par Thomas le 15/12 : retour nommé d'après sa destination (rubrique précédente à l'étape
+     Aménagement), lien de retour au-dessus du titre, une entrée d'historique par étape (bouton précédent
+     du navigateur, glissé retour sur iPhone), étapes cliquables dans l'en-tête sur ordinateur. */
+
+  function groupePrecedent() {
+    if (etat.etape !== 2) return null
+    const k = GROUPES.findIndex((g) => g.id === etat.ui?.groupe)
+    return k > 0 ? GROUPES[k - 1] : null
+  }
+  /** Étape où ramène le retour d'étape ; null s'il n'y en a pas (1.1, confirmation). */
+  function etapePrecedente() {
+    const i = etat.etape
+    if (i <= 0 || i >= 4) return null
+    if (i === 3 && etat.demande) return etat.etapeDemande ?? 0
+    return i - 1
+  }
+  const motLongueur = (l) => (l && l.gabarit !== 'sans-objet' && l.etiquette ? ' ' + (/^[A-ZÉ][a-zéèê]+$/.test(l.etiquette) ? l.etiquette.toLowerCase() : l.etiquette) : '')
+  function libelleEtape(cible, depuis) {
+    if (cible === 0) return depuis === 1 ? 'Toutes les marques' : 'Choix du véhicule'
+    if (cible === 1) { const x = v(); return x && depuis === 2 ? `Véhicule\u00a0: ${nomVehicule(x)}${motLongueur(R.longueur(etat, cat))}` : 'Choix du véhicule' }
+    if (cible === 2) return 'Votre configuration'
+    return 'Retour'
+  }
+  /** Libellé du bouton retour de la barre. */
+  function libellePrecedent() {
+    const gp = groupePrecedent(); if (gp) return gp.court
+    const i = etat.etape
+    if (i === 1) return 'Marques'
+    if (i === 2) return 'Véhicule'
+    if (i === 3) return etat.demande ? 'Véhicule' : 'Récap'
+    return 'Retour'
+  }
+
+  // Liens de retour au-dessus des titres : panneau de configuration et étape Coordonnées.
+  const liensRetour = []
+  for (const tete of [$('.cfg_tete', racine), $('[data-zone="contact"] .config_step_head', racine)]) {
+    if (!tete) continue
+    let l = $('[data-action="retour-etape"]', tete)
+    if (!l) {
+      l = doc.createElement('a'); l.href = '#'; l.className = 'cfg_retour-etape'; l.dataset.action = 'retour-etape'
+      l.innerHTML = '<span aria-hidden="true">←</span><span data-champ="retour-etape"></span>'
+      tete.insertBefore(l, tete.firstChild)
+    }
+    liensRetour.push(l)
+  }
+  // « Résumé » devient « Détail du devis » (« Détail » sur téléphone, par les styles).
+  for (const a of $$('[data-action="detail"]', racine)) {
+    if (/^\s*Résumé\s*$/.test(a.textContent)) a.innerHTML = '<span class="cfg-lib-long">Détail du devis</span><span class="cfg-lib-court">Détail</span>'
+  }
+
+  // En-tête : logo, étapes, « Une question ? ».
+  const entete = $('.config_header', doc)
+  construireEntete(entete, doc)
+  const pasFait = (k) => {
+    if (etat.etape >= 4) return true
+    if (k === 0) return etat.etape >= 2 || (etat.etape === 3 && !!etat.demande)
+    if (k === 1) return etat.etape >= 3 && !etat.demande && pret()
+    return false
+  }
+  /** Une étape de l'en-tête se rouvre si elle est faite, ou si c'est Aménagement et que le véhicule est choisi. */
+  function pasAccessible(k) {
+    if (etat.etape >= 4 || k === pasDe(etat.etape)) return false
+    if (k === 0) return true
+    if (k === 1) return !!(v() && R.longueur(etat, cat))
+    return false
+  }
+  function allerPas(k) {
+    if (!pasAccessible(k)) return
+    if (etat.etape === 3 && etat.demande) etat.demande = null
+    voletSlug = null; resumeOuvert = false
+    if (k === 0) allerA(etat.marque ? 1 : 0); else if (k === 1) allerA(2)
+  }
+  function rendreEntete() {
+    if (!entete) return
+    const cur = pasDe(etat.etape)
+    for (const b of $$('[data-pas]', entete)) {
+      const k = Number(b.dataset.pas), fait = pasFait(k), enCours = etat.etape < 4 && k === cur
+      b.classList.toggle('fait', fait && !enCours); b.classList.toggle('en-cours', enCours)
+      b.disabled = !pasAccessible(k)
+      if (enCours) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current')
+    }
+  }
+  entete?.addEventListener('click', (ev) => {
+    const b = ev.target.closest?.('[data-pas]'); if (!b || b.disabled) return
+    ev.preventDefault(); allerPas(Number(b.dataset.pas))
+  })
+
+  // Historique : une entrée par étape (la confirmation remplace l'entrée de l'envoi).
+  let etapeHistorique = null, depuisHistorique = false
+  function suivreHistorique() {
+    const h = doc.defaultView?.history
+    if (!h?.pushState || etapeHistorique === etat.etape) return
+    const s = { kapamEtape: etat.etape }
+    try {
+      if (etapeHistorique === null || depuisHistorique || recu || etat.etape === 4) h.replaceState(s, '')
+      else h.pushState(s, '')
+    } catch { /* ignoré */ }
+    etapeHistorique = etat.etape
+  }
+  doc.defaultView?.addEventListener?.('popstate', (ev) => {
+    const n = ev.state?.kapamEtape
+    if (typeof n !== 'number' || n === etat.etape) return
+    depuisHistorique = true
+    try {
+      if (etat.etape === 3 && etat.demande && n < 3) etat.demande = null
+      voletSlug = null; resumeOuvert = false
+      allerA(n)
+    } finally { depuisHistorique = false }
+  })
   function ouvrirGroupe(id, sous) {
     if (etat.etape !== 2) etat.etape = 2
     if (id !== 'kit' && !pret()) return
@@ -1548,6 +1677,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
   const ACTIONS = {
     precedent() {
+      const gp = groupePrecedent()
+      if (gp) { ouvrirGroupe(gp.id); return }
       if (etat.etape <= 0) return
       if (etat.etape === 3 && etat.demande) { const r = etat.etapeDemande ?? 0; etat.demande = null; allerA(r); return }
       allerA(etat.etape - 1)
@@ -1559,6 +1690,13 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       if (etat.etape === 3) { if (form?.requestSubmit) form.requestSubmit(); else form?.submit?.(); return }
       if (etat.etape === 2) capture.capturer(etat)
       allerA(etat.etape + 1)
+    },
+    /** Lien au-dessus du titre : l'étape précédente (Toutes les marques, Véhicule, Votre configuration). */
+    'retour-etape'() {
+      const c = etapePrecedente(); if (c === null) return
+      if (etat.etape === 3 && etat.demande) etat.demande = null
+      voletSlug = null; resumeOuvert = false
+      allerA(c)
     },
     // Le volet « Résumé » remplace la fenêtre ; elle reste en repli tant que le volet n'est pas sur la page.
     detail() {

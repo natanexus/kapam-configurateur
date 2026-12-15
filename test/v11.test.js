@@ -866,3 +866,106 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     expect($('[data-config="v11"]').textContent).not.toMatch(/panier|commande|achat|caisse|acheter/i)
   })
 })
+
+describe('navigation du 15/12 : retour nommé, lien au-dessus du titre, historique, en-tête', () => {
+  const libPrec = () => $('[data-action="precedent"] .cfg_barre-lib').textContent
+  const lienRetour = () => $('.cfg_tete [data-action="retour-etape"]')
+
+  it('la flèche de la barre ouvre la rubrique précédente, puis revient au véhicule ; son libellé dit où elle mène', () => {
+    kitEtFinition()
+    clic('[data-onglet="accessoires"]')
+    expect(libPrec()).toBe('Couleurs')
+    expect($('[data-action="precedent"]').getAttribute('aria-label')).toBe('Retour : Couleurs')
+    clic('[data-action="precedent"]')
+    expect(app.etat().etape).toBe(2)
+    expect(app.etat().ui.groupe).toBe('couleurs')
+    clic('[data-action="precedent"]')
+    expect(app.etat().ui.groupe).toBe('kit')
+    expect(libPrec()).toBe('Véhicule')
+    clic('[data-action="precedent"]')
+    expect(etapes()).toEqual(['1.2'])
+    expect(libPrec()).toBe('Marques')
+  })
+
+  it('1.1 : pas de bouton retour ni de lien au-dessus du titre', () => {
+    expect(visible($('[data-action="precedent"]'))).toBe(false)
+    expect(visible(lienRetour())).toBe(false)
+  })
+
+  it('lien au-dessus du titre : « Toutes les marques » en 1.2, « Véhicule : … » en 2.1', () => {
+    clic('[data-liste="marques"] [data-marque="renault"]')
+    expect(visible(lienRetour())).toBe(true)
+    expect(lienRetour().textContent).toContain('Toutes les marques')
+    clic('.cfg_tete [data-action="retour-etape"]')
+    expect(etapes()).toEqual(['1.1'])
+    kitEtFinition()
+    clic('[data-onglet="autonomie"]')
+    expect(lienRetour().textContent).toMatch(/^←Véhicule : Renault /)
+    clic('.cfg_tete [data-action="retour-etape"]')
+    expect(etapes()).toEqual(['1.2'])
+  })
+
+  it('titre de l’étape : {marque} remplacé, comme dans le chapô', () => {
+    $('[data-etape="1.2"]').dataset.titreEtape = 'Quel modèle de {marque} ?'
+    clic('[data-liste="marques"] [data-marque="renault"]')
+    expect($('[data-titre]').textContent).toBe('Quel modèle de Renault ?')
+  })
+
+  it('barre : revenu au véhicule, le prix reste ; sans prix, ni tiret ni « 0 € »', () => {
+    expect($('[data-barre="total"]').textContent).toBe('')
+    expect(visible($('[data-barre="total"]'))).toBe(false)
+    kitEtFinition()
+    const prix = $('[data-barre="total"]').textContent
+    expect(prix).toBeTruthy()
+    clic('.cfg_tete [data-action="retour-etape"]')
+    expect(etapes()).toEqual(['1.2'])
+    expect($('[data-barre="total"]').textContent).toBe(prix)
+    expect(visible($('[data-barre="total"]'))).toBe(true)
+    expect($('[data-barre="decompo"]').textContent).toBe('Prix indicatif. Devis personnalisé sous 48h.')
+  })
+
+  it('« Résumé » devient « Détail du devis » (« Détail » sur téléphone)', () => {
+    document.body.innerHTML = PAGE
+    for (const x of $$('[data-action="detail"]')) x.textContent = 'Résumé'      // texte du lien sur la page publiée
+    app = creerApp({ document, catalogue: cat, etat: { ...R.etatVide(), v: 11 } }); app.rendre()
+    const a = $('.cfg_barre [data-action="detail"]') ?? $('[data-action="detail"]')
+    expect(a.querySelector('.cfg-lib-long').textContent).toBe('Détail du devis')
+    expect(a.querySelector('.cfg-lib-court').textContent).toBe('Détail')
+  })
+
+  it('historique : une entrée par étape ; le bouton précédent du navigateur revient à l’étape d’avant', () => {
+    const avant = history.length
+    kitEtFinition()
+    expect(history.state).toEqual({ kapamEtape: 2 })
+    expect(history.length).toBeGreaterThan(avant)
+    window.dispatchEvent(new PopStateEvent('popstate', { state: { kapamEtape: 1 } }))
+    expect(etapes()).toEqual(['1.2'])
+    window.dispatchEvent(new PopStateEvent('popstate', { state: { kapamEtape: 2 } }))
+    expect(etapes()).toEqual(['2.1'])
+  })
+
+  it('en-tête : logo vers l’accueil, trois étapes, « Une question ? » vers le contact ; étape faite cliquable', () => {
+    document.body.innerHTML = '<div class="config_header"><div class="container-large"><div>Configurateur</div><a href="/">Quitter le configurateur</a></div></div>' + PAGE
+    app = creerApp({ document, catalogue: cat, etat: { ...R.etatVide(), v: 11 } }); app.rendre()
+    const h = $('.config_header')
+    expect(h.textContent).not.toMatch(/Configurateur|Quitter/)
+    expect(h.querySelector('.cfgh_logo').getAttribute('href')).toBe('/')
+    expect(h.querySelector('.cfgh_logo').getAttribute('aria-label')).toMatch(/accueil/)
+    expect(h.querySelector('.cfgh_aide').getAttribute('href')).toBe('/contact')
+    expect(h.querySelector('.cfgh_aide').textContent).toBe('Une question ?')
+    const pas = () => [...h.querySelectorAll('[data-pas]')]
+    expect(pas().map((b) => b.textContent.replace(/\d/g, ''))).toEqual(['Véhicule', 'Aménagement', 'Coordonnées'])
+    expect(pas()[0].getAttribute('aria-current')).toBe('step')
+    expect(pas().every((b) => b.disabled)).toBe(true)
+    kitEtFinition()
+    expect(pas()[1].getAttribute('aria-current')).toBe('step')
+    expect(pas()[0].classList.contains('fait')).toBe(true)
+    expect(pas()[0].disabled).toBe(false)
+    expect(pas()[2].disabled).toBe(true)
+    pas()[0].click()
+    expect(etapes()).toEqual(['1.2'])
+    expect(pas()[1].disabled).toBe(false)      // véhicule choisi : Aménagement se rouvre
+    pas()[1].click()
+    expect(etapes()).toEqual(['2.1'])
+  })
+})

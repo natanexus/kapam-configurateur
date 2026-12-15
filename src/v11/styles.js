@@ -8,8 +8,51 @@ export const CSS_V11 = `
 /* Capture 3D de la configuration à la place du rendu du kit */
 [data-config="v11"] .cfg_resume-visuel[data-k3]{background:#e9e7e1}
 [data-config="v11"] .cfg_resume-visuel[data-k3] img{inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important}
+/* En-tête (15/12) : logo vers l'accueil, étapes sur ordinateur, « Une question ? » vers le contact */
+.config_header .cfgh{width:100%;height:100%;box-sizing:border-box;padding:0 2rem;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1.5rem;font-family:Geist,Arial,sans-serif;color:#0c0a09}
+.cfgh_logo{justify-self:start;display:flex;align-items:center;color:#0c0a09}
+.cfgh_logo svg{width:77px;height:36px;display:block}
+.cfgh_etapes{display:flex;align-items:center;gap:.875rem;white-space:nowrap}
+.cfgh_etape{display:flex;align-items:center;gap:.5rem;margin:0;padding:.375rem .25rem;border:0;background:none;font:inherit;font-size:.875rem;line-height:1.2;color:#78716c;cursor:pointer}
+.cfgh_etape:disabled{cursor:default}
+.cfgh_etape:not(:disabled):hover .cfgh_lib{text-decoration:underline;text-underline-offset:3px}
+.cfgh_rond{width:22px;height:22px;flex:none;border-radius:50%;box-sizing:border-box;border:1px solid #d6d3d1;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:500;line-height:1}
+.cfgh_etape.en-cours,.cfgh_etape.fait{color:#0c0a09}
+.cfgh_etape.en-cours .cfgh_lib{font-weight:600}
+.cfgh_etape.en-cours .cfgh_rond{border:1.5px solid #0c0a09}
+.cfgh_etape.fait .cfgh_rond{font-size:0;border-color:#0c0a09;background:#0c0a09 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.2l2.2 2.2 4.6-4.8' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat}
+.cfgh_trait{width:28px;height:1px;background:#d6d3d1;flex:none}
+.cfgh_aide{justify-self:end;display:flex;align-items:center;gap:.5rem;font-size:.875rem;line-height:1.2;color:#44403c;text-decoration:none}
+.cfgh_aide:hover{color:#0c0a09}
+/* Lien de retour au-dessus du titre (15/12) */
+[data-config="v11"] .cfg_retour-etape{align-self:flex-start;display:inline-flex;align-items:center;gap:.375rem;font-size:.8125rem;line-height:1.4;color:#44403c;text-decoration:none;cursor:pointer}
+[data-config="v11"] .cfg_retour-etape:hover{color:#0c0a09;text-decoration:underline;text-underline-offset:3px}
+[data-config="v11"] .config_step_head .cfg_retour-etape{margin-bottom:.75rem}
+/* « Détail du devis » sur ordinateur, « Détail » sur téléphone */
+[data-config="v11"] .cfg-lib-court{display:none}
+/* Ordinateur (15/12, piste 3B) : la barre devient le pied de la colonne de droite, la 3D prend toute la hauteur */
+@media screen and (min-width:992px){
+  [data-config="v11"] .cfg_app{padding-bottom:10.5rem}
+  [data-config="v11"] .cfg_visuel{height:calc(100vh - 4rem)}
+  [data-config="v11"] .cfg_barre{left:auto;width:33.75rem;max-width:100%;box-sizing:border-box;padding:1rem 2rem 1.25rem;box-shadow:0 -6px 16px rgba(12,10,9,.05)}
+  [data-config="v11"] .cfg_barre-dedans{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"infos infos" "prec suiv";column-gap:.5rem;row-gap:.875rem}
+  [data-config="v11"] .cfg_barre-infos{grid-area:infos;padding:0}
+  [data-config="v11"] .cfg_barre-config{display:none}
+  [data-config="v11"] .cfg_barre-total{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"montant detail" "mention mention";align-items:baseline;column-gap:.75rem;row-gap:.125rem}
+  [data-config="v11"] .cfg_barre-total .cfg_montant{grid-area:montant;font-size:1.375rem;line-height:1.3}
+  [data-config="v11"] .cfg_barre-total .cfg_barre-decompo{grid-area:mention;white-space:normal;overflow:visible}
+  [data-config="v11"] .cfg_barre-total [data-action="detail"]{grid-area:detail;justify-self:end;font-size:.8125rem}
+  [data-config="v11"] .cfg_barre [data-action="precedent"]{grid-area:prec}
+  [data-config="v11"] .cfg_barre .barre-suivant{grid-area:suiv;justify-content:center;min-width:0}
+  [data-config="v11"] .cfg_volet{bottom:0}
+  [data-config="v11"] .cfg_toast{left:calc((100% - 33.75rem) / 2);bottom:1.5rem}
+}
 @media screen and (max-width:991px){
-  /* L'en-tête « Configurateur | Quitter » part avec la page ; la 3D colle tout en haut */
+  /* En-tête : logo et « Une question ? » seulement */
+  .config_header .cfgh{grid-template-columns:1fr auto;padding:0 1rem}
+  .cfgh_etapes{display:none}
+  .cfgh_logo svg{width:64px;height:30px}
+  /* L'en-tête part avec la page ; la 3D colle tout en haut */
   .config_header{position:relative!important;top:auto!important}
 }
 @media screen and (max-width:991px) and (min-height:561px){
@@ -45,6 +88,8 @@ export const CSS_V11 = `
   [data-config="v11"] .cfg_barre-total{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:0}
   [data-config="v11"] .cfg_barre-total .cfg_montant{line-height:22px}
   [data-config="v11"] .cfg_barre-total [data-action="detail"]{font-size:13px;line-height:18px}
+  [data-config="v11"] .cfg-lib-long{display:none}
+  [data-config="v11"] .cfg-lib-court{display:inline}
   [data-config="v11"] .cfg_barre .barre-suivant{flex:none;flex-basis:auto;order:0;width:auto;height:40px;min-height:0;padding:0 14px;font-size:14px;white-space:nowrap}
   /* Message de confirmation : juste au-dessus de la barre, sur deux lignes si besoin plutôt que coupé */
   [data-config="v11"] .cfg_toast{bottom:calc(69px + env(safe-area-inset-bottom,0px))!important;width:max-content;max-width:calc(100% - 32px);white-space:normal!important;border-radius:20px;padding-top:10px;padding-bottom:10px}
