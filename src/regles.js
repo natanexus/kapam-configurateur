@@ -10,6 +10,7 @@
 import {
   SLUG_MONTAGE, SLUG_VASP, SLUG_BICOLORE, PLATEFORME_VW_T5, SECTION_SERVICES, GAMMES_STRATIFIE, HOUSSES,
 } from './config.js'
+import { meilleure, remiser } from './remise.js'
 
 export const num = (x) => typeof x === 'number' && Number.isFinite(x)
 const somme = (l) => l.reduce((t, x) => t + x, 0)
@@ -64,19 +65,35 @@ export function grilleKit(e, c) {
   return lignes.length ? lignes : null
 }
 
-/** { prix, dispo, aCompleter } : aCompleter = véhicule sans grille ; dispo = false si la combinaison n'existe pas. */
+/** Remise en cours d'une ligne de grille : la plus forte entre la ligne et sa finition (champs CMS « Remise »).
+ *  La remise de la finition vient de la liste des finitions de la page ou, à défaut, de la ligne elle-même
+ *  (data-remise-finition, lié au champ de la finition référencée : les pages de la boutique n'ont pas la liste). */
+export const remiseLigne = (l, c) => meilleure([l, c.par.finitions.get(l.finition),
+  { remise: l.remiseFinition, finRemise: l.finRemiseFinition }], c.maintenant)
+
+/** { prix, avant, remise, dispo, aCompleter } : prix remisé ; avant = prix sans remise s'il y en a une ;
+ *  aCompleter = véhicule sans grille ; dispo = false si la combinaison n'existe pas. */
 export function prixKit(e, c, slugKit = e.kit, slugFinition = e.finition) {
   const gr = grilleKit(e, c)
-  if (!gr) return { prix: null, dispo: true, aCompleter: true }
+  if (!gr) return { prix: null, avant: null, remise: 0, dispo: true, aCompleter: true }
   const l = gr.find((x) => x.kit === slugKit && x.finition === slugFinition)
-  const prix = l && num(l.prix) ? l.prix : null
-  return { prix, dispo: prix !== null, aCompleter: false }
+  const brut = l && num(l.prix) ? l.prix : null
+  const pct = brut === null ? 0 : remiseLigne(l, c)
+  return { prix: brut === null ? null : remiser(brut, pct), avant: pct ? brut : null, remise: pct, dispo: brut !== null, aCompleter: false }
 }
 
-export function prixKitMini(e, c, slugKit) {
-  const prix = (grilleKit(e, c) ?? []).filter((x) => x.kit === slugKit && num(x.prix)).map((x) => x.prix)
-  return prix.length ? Math.min(...prix) : null
+/** Plus petit prix remisé du kit pour ce véhicule : { prix, avant, remise } (prix null si aucun). */
+export function prixKitMiniDetail(e, c, slugKit) {
+  let mini = null
+  for (const l of grilleKit(e, c) ?? []) {
+    if (l.kit !== slugKit || !num(l.prix)) continue
+    const pct = remiseLigne(l, c), p = remiser(l.prix, pct)
+    if (!mini || p < mini.prix) mini = { prix: p, avant: pct ? l.prix : null, remise: pct }
+  }
+  return mini ?? { prix: null, avant: null, remise: 0 }
 }
+
+export const prixKitMini = (e, c, slugKit) => prixKitMiniDetail(e, c, slugKit).prix
 
 /* ---------------------------------------------------- prix des options --- */
 
@@ -104,8 +121,23 @@ export const versionsCases = (o, e, c) => o.variantes
 export const aUnPrix = (o) => num(o.prixTtc)
   || o.variantes.some((x) => (x.type === 'choix' || x.type === 'cases' || x.type === 'palier') && num(x.prixTtc))
 
-/** Prix d'une option selon la version choisie, la finition, la longueur et la plateforme. null = pas de prix. */
+/** Remise en cours d'une option (champ CMS « Remise »), versions comprises. */
+export const remiseOption = (o, c) => meilleure([o], c.maintenant)
+
+/** Prix remisé d'une option. null = pas de prix. */
 export function prixOption(o, e, c) {
+  const p = prixOptionBrut(o, e, c)
+  return num(p) ? remiser(p, remiseOption(o, c)) : p
+}
+
+/** Prix sans remise d'une option, seulement s'il y a une remise (sinon null) : c'est le prix barré. */
+export function prixOptionAvant(o, e, c) {
+  const p = prixOptionBrut(o, e, c)
+  return num(p) && p > 0 && remiseOption(o, c) ? p : null
+}
+
+/** Prix d'une option selon la version choisie, la finition, la longueur et la plateforme, avant remise. null = pas de prix. */
+export function prixOptionBrut(o, e, c) {
   const best = e.finition === 'best'
   const long = gabarit(e, c) === 'long'
   const v = vehicule(e, c)
@@ -137,7 +169,7 @@ export function affichagePrix(o, e, c) {
   if (p === 0) return { prefixe: 'inclus', montant: 0 }
   const casesVides = o.variantes.some((x) => x.type === 'cases') && !(e.cases?.[o.slug] ?? []).length
   const choixVide = versionsChoix(o, e, c).length > 0 && !e.versions?.[o.slug] && !(c.versionComprise && versionComprise(versionsChoix(o, e, c)))
-  return { prefixe: casesVides || choixVide ? 'à partir de' : '+', montant: p }
+  return { prefixe: casesVides || choixVide ? 'à partir de' : '+', montant: p, avant: prixOptionAvant(o, e, c) }
 }
 
 /* ------------------------------------------------------ disponibilité --- */
@@ -238,7 +270,7 @@ export function devis(e, c) {
   if (k && f) {
     const pk = prixKit(e, c)
     lignes.push({ type: 'kit', kit: k.slug, nomKit: nomKit(k, e, c), finition: f.slug, nomFinition: f.nom,
-      longueur: gabarit(e, c) === 'sans-objet' ? null : longueur(e, c)?.etiquette ?? null, montant: pk.prix, aCompleter: pk.aCompleter })
+      longueur: gabarit(e, c) === 'sans-objet' ? null : longueur(e, c)?.etiquette ?? null, montant: pk.prix, avant: pk.avant, remise: pk.remise, aCompleter: pk.aCompleter })
   }
   // Options offertes avec le kit : juste sous le kit, à 0 €.
   if (k) for (const o of c.options) {
@@ -257,7 +289,7 @@ export function devis(e, c) {
     const version = versionsChoix(o, e, c).find((x) => x.slug === e.versions?.[o.slug])
     lignes.push({ type: 'option', option: o.slug, nom: o.nom,
       versions: choisies.length ? choisies.map((x) => x.nom) : version ? [version.nom] : [],
-      montant: prixOption(o, e, c) })
+      montant: prixOption(o, e, c), avant: prixOptionAvant(o, e, c), remise: prixOptionAvant(o, e, c) ? remiseOption(o, c) : 0 })
   }
 
   const a = e.attributs ?? {}

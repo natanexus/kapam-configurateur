@@ -21,7 +21,8 @@
  *   [data-action="tout-effacer"|"filtres"]
  */
 import { slugifier } from './catalogue.js'
-import { num } from './regles.js'
+import { num, remiseLigne } from './regles.js'
+import { meilleure, remiser, barrer } from './remise.js'
 import { PLATEFORME_VW_T5 } from './config.js'
 import { euros, pluriel } from './format.js'
 import { TEXTES } from './config.js'
@@ -139,10 +140,11 @@ export const finitionsDuKit = (kit, f, c) => new Set(lignesGrille(kit, f, c).map
 export function prixCarte(kit, f, c) {
   let lignes = lignesGrille(kit, f, c)
   if (f.finition.length) lignes = lignes.filter((x) => f.finition.includes(x.finition))
-  if (!lignes.length) return { montant: null, exact: false }
-  const prix = lignes.map((x) => x.prix)
-  const mini = Math.min(...prix), maxi = Math.max(...prix)
-  return { montant: mini, exact: mini === maxi }
+  if (!lignes.length) return { montant: null, avant: null, exact: false }
+  // Remises du CMS (ligne ou finition, la plus forte) : le prix affiché est le plus bas après remise.
+  const prix = lignes.map((x) => { const pct = remiseLigne(x, c); return { p: remiser(x.prix, pct), avant: pct ? x.prix : null } })
+  const bas = prix.reduce((a, x) => (x.p < a.p ? x : a)), maxi = Math.max(...prix.map((x) => x.p))
+  return { montant: bas.p, avant: bas.avant, exact: bas.p === maxi }
 }
 
 /** Nom complet du kit avec le suffixe du groupe de prix (« Kit Travel universel »). */
@@ -207,9 +209,10 @@ export function prixProduit(o, f, c) {
       if (num(o.prixBestL2) && (gabarit === 'long' || !gabarit)) prix.push(o.prixBestL2)
     }
   }
-  if (!prix.length) return { montant: null, exact: false }
+  if (!prix.length) return { montant: null, avant: null, exact: false }
   const mini = Math.min(...prix), maxi = Math.max(...prix)
-  return { montant: mini, exact: mini === maxi }
+  const pct = meilleure([o], c.maintenant)      // remise du CMS sur le produit, versions comprises
+  return { montant: remiser(mini, pct), avant: pct ? mini : null, exact: mini === maxi }
 }
 
 /** L'accessoire passe-t-il tous les filtres, sauf éventuellement un groupe (pour les compteurs) ? */
@@ -390,8 +393,10 @@ export function creerBoutique({ racine, catalogue: c, document: doc = document, 
       montrer(item, !!a && slugsPage.has(slug))
       if (!a) continue
       texte(el.querySelector('[data-champ="nom"]'), mode.nom(a, f, c))
-      const { montant } = mode.prix(a, f, c)
-      texte(el.querySelector('[data-champ="prix"]'), num(montant) ? euros(montant) : TEXTES.prixACompleter)
+      const { montant, avant } = mode.prix(a, f, c)
+      const prixEl = el.querySelector('[data-champ="prix"]')
+      texte(prixEl, num(montant) ? euros(montant) : TEXTES.prixACompleter)
+      barrer(prixEl, num(montant) && num(avant) ? euros(avant) : null)
       const chip = el.querySelector('[data-champ="chip"]')
       texte(chip, lg ? lg.etiquette : v ? v.modele : '')
       montrer(chip, !!v)

@@ -42,9 +42,12 @@ export function libelleLigne(l) {
   }
 }
 
+/** « (−10 %, au lieu de 2 195 €) » pour une ligne remisée, sinon rien. */
+export const mentionRemise = (l) => (l?.avant && l.remise ? ` (−${String(l.remise).replace('.', ',')}\u00a0%, au lieu de ${euros(l.avant)})` : '')
+
 /** Récapitulatif en texte, pour le champ caché du formulaire et l'e-mail. */
 export function recapTexte(d) {
-  const lignes = d.lignes.map((l) => `${libelleLigne(l)} : ${l.offerte ? 'offerte' : eurosOu(l.montant)}`)
+  const lignes = d.lignes.map((l) => `${libelleLigne(l)} : ${l.offerte ? 'offerte' : eurosOu(l.montant)}${l.offerte ? '' : mentionRemise(l)}`)
   lignes.push(`Total indicatif TTC : ${eurosOu(d.total)}${d.incomplet ? ' (incomplet)' : ''}`)
   return lignes.join('\n')
 }

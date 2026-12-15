@@ -13,7 +13,7 @@ import { slugifier } from './catalogue.js'
 const STATUTS = { 'À valider Willy': 'a-valider', 'Validé': 'valide', 'Retiré': 'retire', 'À créer': 'a-creer' }
 const MONTAGES = { 'Tous montages': 'tous', 'Atelier uniquement': 'atelier', 'Imposé en atelier': 'impose', 'Inclus en atelier': 'inclus' }
 const TYPES = { 'Choix unique': 'choix', 'Cases cumulables': 'cases', 'Palier de prix': 'palier' }
-const NOMBRES = new Set(['ordre', 'prix', 'prixTtc', 'prixL2', 'prixBest', 'prixBestL2', 'prixVwT5', 'min', 'max', 'supplement'])
+const NOMBRES = new Set(['remise', 'remiseFinition', 'ordre', 'prix', 'prixTtc', 'prixL2', 'prixBest', 'prixBestL2', 'prixVwT5', 'min', 'max', 'supplement'])
 const COLLECTIONS = ['marques', 'plateformes', 'groupes', 'kits', 'finitions', 'vehicules', 'longueurs', 'grille', 'options', 'variantes', 'nuanciers', 'decors']
 /** Clé du catalogue brut quand elle diffère de data-item (cat.nuanciers est déjà pris par les nuanciers assemblés). */
 const CLES = { nuanciers: 'gammesNuanciers' }

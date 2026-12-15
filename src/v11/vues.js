@@ -18,6 +18,7 @@ import { LEXIQUE, poserLexique } from './lexique.js'
 import { imprimerRecap } from './impression.js'
 import { idDe as id3d } from './scene3d.js'
 import { resumePourListe } from '../devis-liste.js'
+import { barrerDedans, libelleRemise } from '../remise.js'
 
 /* ------------------------------------------------------------ outils DOM --- */
 
@@ -26,6 +27,8 @@ const $$ = (sel, r) => (r ? Array.from(r.querySelectorAll(sel)) : [])
 const montrer = (el, oui) => { if (el) el.classList.toggle('masque', !oui) }
 const vider = (el) => { while (el.firstChild) el.removeChild(el.firstChild) }
 const texte = (r, champ, t) => { for (const el of $$(`[data-champ="${champ}"]`, r)) el.textContent = t ?? '' }
+/** Prix barré (remise du CMS) au début des éléments [data-champ] déjà remplis ; montant null = pas de prix barré. */
+const barrerPrix = (r, champ, montant) => { for (const el of $$(`[data-champ="${champ}"]`, r)) barrerDedans(el, montant ? euros(montant) : null) }
 const texteOuRien = (r, champ, t) => { for (const el of $$(`[data-champ="${champ}"]`, r)) { el.textContent = t ?? ''; montrer(el, !!t) } }
 const norm = (t) => slugifier(t).replace(/-/g, ' ')
 const cle = (o) => o.slug      // les tables de config.js désignent les options par leur slug CMS
@@ -230,6 +233,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (a.prefixe === 'inclus') return 'Inclus'
     return `${a.prefixe === 'à partir de' ? 'dès' : '+'} ${eurosOu(a.montant)}`
   }
+  /** Prix sans remise d'une ligne d'option, pour le barrer ; null sans remise ou sans prix affiché. */
+  const avantLigne = (o, d) => (['offerte', 'inclus'].includes(d?.etat) ? null : R.prixOptionAvant(o, etat, cat))
 
   /** Deux versions « Sans X » / « Avec X » : un seul ajout « + X + 49 € », comme dans le prototype. */
   function ajoutBinaire(choix) {
@@ -312,7 +317,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const selectionne = !!etat.options[o.slug] && d.etat === 'ok'
     const bloque = d.etat === 'bloque', inclus = d.etat === 'inclus' || d.etat === 'offerte'
     texte(c, 'titre', o.nom); texteOuRien(c, 'sous', inclus ? d.motif : sousContexte(o))
-    texteOuRien(c, 'prix', prixLigne(o, d))
+    texteOuRien(c, 'prix', prixLigne(o, d)); barrerPrix(c, 'prix', avantLigne(o, d))
     const photo = $('[data-champ="photo"]', c); image(photo, o.visuel, ''); montrer(photo, !!o.visuel)
     const teaser = bloque && (d.raison === 'atelier' || d.raison === 'finition')
     montrer($('[data-champ="marque"]', c), teaser)
@@ -342,6 +347,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (tete) tete.dataset.exclusif = g.id
     texte(c, 'titre', g.titre); texte(c, 'sous', g.sous || 'Un seul modèle au choix')
     texte(c, 'prix', pris ? prixLigne(pris.o, pris.d) : `dès ${euros(Math.min(...membres.map((x) => R.prixOption(x.o, etat, cat)).filter(R.num)))}`)
+    barrerPrix(c, 'prix', pris ? avantLigne(pris.o, pris.d) : null)
     etatChoix($('[data-champ="case"]', c), { selectionne: !!pris })
     c.classList.toggle('selectionne', !!pris)
     remplir(liste('modeles', c), membres.map((x) => {
@@ -593,10 +599,11 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     }
     for (const t of $$('[data-titre-kits]', gKit)) t.textContent = t.dataset.titreKits.replace('{vehicule}', nomVehicule(x))
     remplir(liste('kits', gKit), x.kits.map((s) => cat.par.kits.get(s)).filter((kk) => kk && kk.statut !== 'retire').map((kk) => {
-      const c = gab('kit'), mini = R.prixKitMini(etat, cat, kk.slug)
+      const c = gab('kit'), md = R.prixKitMiniDetail(etat, cat, kk.slug), mini = md.prix
       c.dataset.kit = kk.slug
       texte(c, 'nom', R.nomKit(kk, etat, cat)); texteOuRien(c, 'sous', cat.par.groupes.get(x.groupe)?.sousLibelleKits || kk.sousLibelle)
       texte(c, 'prix', grille && R.num(mini) ? `dès ${euros(mini)}` : TEXTES.prixACompleter)
+      barrerPrix(c, 'prix', grille && R.num(mini) ? md.avant : null)
       const photo = $('[data-champ="photo"]', c); image(photo, kk.visuel, ''); montrer(photo, !!kk.visuel)
       etatChoix(c, { selectionne: etat.kit === kk.slug })
       return c
@@ -606,6 +613,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       c.dataset.finition = ff.slug
       texte(c, 'nom', ff.nom); texteOuRien(c, 'sous', ff.sousLibelle)
       texte(c, 'prix', pk ? (pk.aCompleter ? TEXTES.prixACompleter : pk.dispo ? `${euros(pk.prix)} TTC` : 'non proposée avec ce kit') : (grille ? 'selon le kit' : TEXTES.prixACompleter))
+      barrerPrix(c, 'prix', pk?.dispo ? pk.avant : null)
       const photo = $('[data-champ="photo"]', c)
       if (ff.texture) image(photo, ff.texture, ''); else if (photo) photo.style.backgroundColor = ff.teinte ?? TEINTES_FINITION[ff.slug] ?? ''
       etatChoix(c, { selectionne: etat.finition === ff.slug, bloque: !!pk && !pk.dispo })
@@ -642,7 +650,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     remplir(liste('suggestions'), sugg.map(({ o, d: dd }) => {
       const c = gab('suggestion')
       c.dataset.option = o.slug
-      texte(c, 'nom', o.nom); texte(c, 'prix', prixLigne(o, dd))
+      texte(c, 'nom', o.nom); texte(c, 'prix', prixLigne(o, dd)); barrerPrix(c, 'prix', avantLigne(o, dd))
       const photo = $('[data-champ="photo"]', c); image(photo, o.visuel, '')
       return c
     }))
@@ -665,7 +673,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       c.dataset.nom = norm(`${o.nom} ${o.sousLibelle ?? ''}`)
       const act = $('[data-champ="act"]', c)
       if (act) { act.dataset.option = o.slug; etatChoix(act, { selectionne: sel, bloque: dd.etat === 'bloque' }) }
-      texte(c, 'nom', o.nom); texte(c, 'prix', prixLigne(o, dd)); texte(c, 'plus', sel ? '✓' : '+')
+      texte(c, 'nom', o.nom); texte(c, 'prix', prixLigne(o, dd)); barrerPrix(c, 'prix', avantLigne(o, dd)); texte(c, 'plus', sel ? '✓' : '+')
       $('[data-champ="plus"]', c)?.classList.toggle('selectionne', sel)
       image($('[data-champ="photo"]', c), o.visuel, '')
       const info = $('[data-action="volet"]', c); if (info) info.dataset.option = o.slug
@@ -835,19 +843,22 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
   /* ---------------------------------------------------------------- devis --- */
 
+  /** Ligne du devis remisée : prix barré et « −10 % · au lieu de 2 195 € » en détail. */
+  const remiseAffichee = (l) => (l.avant && l.remise ? { avant: l.avant, detail: `${libelleRemise(l.remise)} · au lieu de ${euros(l.avant)}` } : {})
+
   /** Lignes affichées du devis, rangées par onglet. */
   function lignesAffichees(d) {
     const out = []
     for (const l of d.lignes) {
       if (!l) continue
-      if (l.type === 'kit') out.push({ g: 'kit', libelle: `${l.nomKit} · ${l.nomFinition}${l.longueur && !/sans objet/i.test(l.longueur) ? ' · ' + l.longueur : ''}`, montant: eurosOu(l.montant), val: l.montant })
+      if (l.type === 'kit') out.push({ g: 'kit', libelle: `${l.nomKit} · ${l.nomFinition}${l.longueur && !/sans objet/i.test(l.longueur) ? ' · ' + l.longueur : ''}`, montant: eurosOu(l.montant), val: l.montant, ...remiseAffichee(l) })
       else if (l.type === 'montage') {
         out.push({ g: 'montage', libelle: "Montage à l'atelier", detail: 'Prix selon le montant du devis.', montant: eurosOu(l.montantPose), val: l.montantPose })
         out.push({ g: 'montage', libelle: 'Préparation du fourgon', detail: l.postes.map((p) => p.nom).join(', '), montant: eurosOu(l.montantPostes), val: l.montantPostes })
       } else if (l.type === 'vasp') out.push({ g: 'montage', libelle: l.nom, montant: eurosOu(l.montant), val: l.montant })
       else if (l.type === 'option') {
         const o = cat.par.options.get(l.option)
-        out.push({ g: o ? placeDe(o).g : 'accessoires', libelle: l.nom + (l.versions?.length ? ` · ${l.versions.join(', ')}` : ''), montant: l.offerte ? 'Offerte' : eurosOu(l.montant), val: l.offerte ? 0 : l.montant })
+        out.push({ g: o ? placeDe(o).g : 'accessoires', libelle: l.nom + (l.versions?.length ? ` · ${l.versions.join(', ')}` : ''), montant: l.offerte ? 'Offerte' : eurosOu(l.montant), val: l.offerte ? 0 : l.montant, ...(l.offerte ? {} : remiseAffichee(l)) })
       } else out.push({ g: 'couleurs', libelle: `${l.type === 'literie' ? 'Housses de literie' : l.type === 'stratifie2' ? 'Deuxième stratifié' : 'Stratifié'} ${l.nom}`, detail: l.decor ?? (cat.nuanciers ? 'Décor à choisir' : ''), montant: eurosOu(l.montant), val: l.montant })
     }
     // Décor choisi dans une gamme incluse : pas de montant, mais l'atelier doit le lire dans la demande.
@@ -865,9 +876,9 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     return out.map((l, i) => ({ ...l, i })).sort((a, b) => ordre.indexOf(a.g) - ordre.indexOf(b.g) || (b.tete ? 1 : 0) - (a.tete ? 1 : 0) || a.i - b.i)
   }
   /** @param {{ libelle: string, groupe: string, sous?: string }} [action] lien vers une rubrique de l'étape 2.1 ([data-champ="action"] du gabarit, sinon créé ici) */
-  const ligneRecap = (libelle, montant, detail, action) => {
+  const ligneRecap = (libelle, montant, detail, action, avant = null) => {
     const c = gab('recap-ligne')
-    texte(c, 'libelle', libelle); texteOuRien(c, 'detail', detail); texte(c, 'montant', montant)
+    texte(c, 'libelle', libelle); texteOuRien(c, 'detail', detail); texte(c, 'montant', montant); barrerPrix(c, 'montant', avant)
     let a = $('[data-champ="action"]', c)
     if (action && !a) {
       a = doc.createElement('a'); a.className = 'cfg_lien-petit'; a.href = '#'; a.setAttribute('type', 'button'); a.dataset.champ = 'action'
@@ -895,7 +906,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
         out.push(s)
       }
       courant = l.g
-      out.push(ligneRecap(l.libelle, l.montant, l.detail, sections ? l.action : null))
+      out.push(ligneRecap(l.libelle, l.montant, l.detail, sections ? l.action : null, l.avant))
     }
     if (!total) return out      // le volet « Résumé » porte le total dans son pied
     const t = gab('recap-total')
@@ -1068,6 +1079,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const mettre = (n, t) => { const el = c(n); if (el) { el.textContent = t ?? ''; montrer(el, !!t) } }
     mettre('rubrique', GROUPES.find((g) => g.id === placeDe(o).g)?.titre)
     mettre('titre', o.nom); mettre('prix', vasp ? `+ ${eurosOu(o.prixTtc)}` : prixLigne(o, d))
+    if (c('prix')) barrerDedans(c('prix'), !vasp && avantLigne(o, d) ? euros(avantLigne(o, d)) : null)
     mettre('description', sousContexte(o)); mettre('aide', o.noteClient)
     mettre('motif', ['bloque', 'inclus', 'offerte'].includes(d.etat) ? d.motif : '')
     // Versions et ajouts (« + Réchaud gaz + 49 € ») : mêmes segments que dans la ligne, choisis depuis le panneau.

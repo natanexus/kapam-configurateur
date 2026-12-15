@@ -74,7 +74,7 @@ export const PACKS = [
   { id: 'cuisine', titre: 'Cuisine', sous: 'z:cuisine', noms: ['tiroir-de-rangement', 'tablette-cuisine', 'tablette-cuisine-mado', 'grand-support-elastique-credence', 'grand-support-elastique-mado'] },
   { id: 'banquette', titre: 'Banquette & lit', sous: 'z:banquette', noms: ['mousses-haute-densite', 'rallonge-de-lit-30x60', 'banquette-en-u-amovible', 'trepied-fiamma'] },
   { id: 'rangements', titre: 'Rangements', sous: 'z:rangements', noms: ['meuble-haut-2-placards', 'supports-muraux', 'trappe-caisson-d', 'porte-acces-laterale-gauche', 'petit-meuble-3-etageres', 'tablette-arrd-mado', 'miroir-rond-30-cm'] },
-  { id: 'colonne', titre: 'Colonne', sous: 'z:colonne', noms: ['#frigo', 'tablette-console-frigo', '#wc', 'porte-placard-wc', 'pack-douchette-40l'] },
+  // Pack Colonne retiré le 15/12 (décision de Thomas) : le frigo et la douchette sont passés en Autonomie, il ne restait que la tablette du frigo, le WC et sa porte.
   { id: 'autonomie', titre: 'Autonomie électrique', sous: 'a:electricite', accroche: "L'essentiel pour vivre à bord.", hors: 'Selon votre usage', noms: ['#batterie', 'pack-eclairage-led', 'prise-usb-voltmetre'] },
   { id: 'eau', titre: 'Eau', sous: 'a:eau', accroche: "L'évier, son robinet et la réserve d'eau.", noms: ['evier-bol-rond-bonde', 'robinet-contacteur-12v', 'water-pack-cuisine-20l'] },
 ]

@@ -58,7 +58,7 @@ describe('règles de filtrage', () => {
     const l2 = trafic.longueurs.find((l) => l.gabarit === 'long')
     const f = { ...filtresVides(), marque: trafic.marque, vehicule: trafic.slug, longueur: l2.slug, finition: ['best'] }
     const ligne = c.grille.find((x) => x.groupe === trafic.groupe && x.kit === 'travel' && x.finition === 'best' && x.gabarit === 'long')
-    expect(prixCarte(c.par.kits.get('travel'), f, c)).toEqual({ montant: ligne.prix, exact: true })
+    expect(prixCarte(c.par.kits.get('travel'), f, c)).toEqual({ montant: ligne.prix, avant: null, exact: true })
   })
   it('un véhicule sans grille affiche « prix à compléter » et sort du filtre budget', () => {
     const f = { ...filtresVides(), marque: vito.marque, vehicule: vito.slug }
@@ -236,13 +236,13 @@ describe('règles accessoires', () => {
   })
   it('prix : le plus bas des déclinaisons, exact quand il n\'y en a qu\'un', () => {
     const meuble = c.options.find((o) => o.nom.startsWith('Meuble haut'))
-    expect(prixProduit(meuble, f0, c)).toEqual({ montant: 390, exact: false })
+    expect(prixProduit(meuble, f0, c)).toEqual({ montant: 390, avant: null, exact: false })
     const l2 = trafic.longueurs.find((l) => l.gabarit === 'long')
     expect(prixProduit(meuble, { ...f0, marque: trafic.marque, vehicule: trafic.slug, longueur: l2.slug }, c).montant).toBe(450)
     const conv = c.options.find((o) => o.nom.startsWith('Pack Convertisseur'))
     expect(prixProduit(conv, f0, c).montant).toBe(Math.min(...conv.variantes.filter((x) => x.type === 'choix').map((x) => x.prixTtc)))
     const simple = c.options.find((o) => o.nom === 'WC Chimique')
-    expect(prixProduit(simple, f0, c)).toEqual({ montant: 110, exact: true })
+    expect(prixProduit(simple, f0, c)).toEqual({ montant: 110, avant: null, exact: true })
   })
   it('le marchepied X82 disparaît sur un Vito, et les options du Mado sur un Vito (Travel seul)', () => {
     const marchepied = c.options.find((o) => o.nom === 'Marchepied latéral')
