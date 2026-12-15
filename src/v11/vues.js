@@ -870,7 +870,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     remplir(liste('agencements', bloc), ags.length > 1 ? ags.map((a) => {
       const c = gab('finition'), pk = R.prixKit({ ...etat, agencement: a.slug }, cat)
       c.dataset.agencement = a.slug
-      texte(c, 'nom', R.AGENCEMENTS[a.slug].nom); texteOuRien(c, 'sous', ligneLit(a))
+      const sous = ligneLit(a)
+      texte(c, 'nom', R.AGENCEMENTS[a.slug].nom); texteOuRien(c, 'sous', sous.charAt(0).toUpperCase() + sous.slice(1))
       texte(c, 'prix', a === ref || !R.num(pk.prix) || !R.num(pRef) ? `${eurosOu(pk.prix)} TTC` : pk.prix === pRef ? 'Même prix' : `${pk.prix > pRef ? '+' : '−'} ${euros(Math.abs(pk.prix - pRef))}`)
       if (a === ref) barrerPrix(c, 'prix', pk.avant)
       montrer($('[data-champ="photo"]', c), false)

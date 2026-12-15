@@ -77,7 +77,7 @@ describe('agencement simple ou double colonne : onglet Kit', () => {
     expect(cartes.map((x) => x.dataset.agencement)).toEqual(['double-colonne', 'simple-colonne'])
     expect(cartes[0].querySelector('[data-champ="prix"]').textContent).toContain(euros(prixDouble))
     expect(cartes[1].querySelector('[data-champ="prix"]').textContent).toBe(`− ${euros(100)}`)
-    expect(cartes[1].querySelector('[data-champ="sous"]').textContent).toBe('grand lit · Longueur 200 cm')
+    expect(cartes[1].querySelector('[data-champ="sous"]').textContent).toBe('Grand lit · Longueur 200 cm')
     expect(cartes[0].getAttribute('aria-pressed')).toBe('true')
     cartes[1].click()
     expect(app.etat().agencement).toBe('simple-colonne')
