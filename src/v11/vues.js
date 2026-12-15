@@ -13,7 +13,8 @@ import { coder } from './partage.js'
 import {
   ETAPES, GROUPES, SOUS_SECTIONS, SOUS_AUTRES, ONGLET_ID, ONGLET_DE_SECTION, CHOIX_EXCLUSIFS, PACKS,
   FORMULES, ATOUTS_ATELIER, REASSURANCE, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
-  EXEMPLES, EXEMPLES_ACTIFS, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE, RECOMMANDES, COMPOSITION_KIT, INCLUS_COMMUN } from './config.js'
+  EXEMPLES, EXEMPLES_ACTIFS, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE, RECOMMANDES, COMPOSITION_KIT, INCLUS_COMMUN,
+  IMAGE_MONTAGE, DEMANDE_LONGUEUR } from './config.js'
 import { LEXIQUE, poserLexique } from './lexique.js'
 import { imprimerRecap } from './impression.js'
 import { idDe as id3d } from './scene3d.js'
@@ -1026,6 +1027,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     // Le lien de la barre (le premier [data-action="detail"] de la page est celui de l'étape Coordonnées).
     montrer($('[data-zone="barre"] [data-action="detail"]', racine) ?? $('[data-action="detail"]', racine), detaille)
     const prec = $('[data-action="precedent"]', racine), suiv = $('[data-action="suivant"]', racine)
+    // Formulaire « véhicule hors liste » ouvert : son bouton « Demander l'étude » suffit, la barre n'aurait qu'un « Suivante » grisé (15/12).
+    $('[data-zone="barre"]', racine)?.classList.toggle('cfg_barre--vide', i === 0 && !!etat.horsListe)
     if (prec) {
       // Le retour dit où il mène : rubrique précédente à l'étape Aménagement, sinon l'étape précédente (15/12).
       montrer(prec, i > 0 && i < 4); etatChoix(prec, { bloque: i <= 0 })
@@ -1049,7 +1052,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
   function rendre31(d) {
     const type = etat.demande ?? 'devis'
-    const [titre, chapo] = TEXTES.contact[type]
+    const [titre, chapo] = type === 'longueur' ? DEMANDE_LONGUEUR.contact : TEXTES.contact[type]
+    const libType = type === 'longueur' ? DEMANDE_LONGUEUR.type : TEXTES.demandes[type]
     texte(racine, 'titre-contact', titre); texte(racine, 'chapo-contact', chapo)
     // « Quand pensez-vous avoir le véhicule ? » : seulement pour un devis, quand le modèle est choisi mais le véhicule pas encore là.
     const delai = $('[data-bloc="delai"]', racine), avecDelai = type === 'devis' && etat.situation === 'je-sais-lequel'
@@ -1059,7 +1063,9 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       for (const x of ['Dans le mois', "D'ici 3 mois", "D'ici 6 mois", 'Plus tard / pas encore décidé']) champDelai.add(new (champDelai.ownerDocument.defaultView.Option)(x, x))
     }
     if (champDelai) { if (!avecDelai) champDelai.value = ''; else if (etat.coordonnees?.delai && !champDelai.value) champDelai.value = etat.coordonnees.delai }
-    texte(racine, 'label-mot', type === 'conseil' ? 'Votre usage, votre budget, vos questions (optionnel)' : 'Quelque chose à préciser sur votre projet ? (optionnel)')
+    texte(racine, 'label-mot', type === 'conseil' ? 'Votre usage, votre budget, vos questions (optionnel)'
+      : type === 'longueur' ? DEMANDE_LONGUEUR.mot
+        : 'Quelque chose à préciser sur votre projet ? (optionnel)')
     for (const el of $$('[data-zone="contact"] [data-champ="compteur"]', racine)) montrer(el, false)
     // Libellé masqué (classe cfg-cache dans Webflow) : son texte sert de texte d'aide dans le champ.
     for (const l of $$('[data-zone="contact"] label.cfg-cache[for]', racine)) {
@@ -1067,8 +1073,11 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       if (champ && 'placeholder' in champ) champ.placeholder = l.textContent.trim()
     }
     const x = v(), l = R.longueur(etat, cat)
-    const nomComplet = x ? `${nomVehicule(x)}${l && l.gabarit !== 'sans-objet' ? ' · ' + l.etiquette : ''}` : ''
-    const lignes = [['Type de demande', TEXTES.demandes[type]], ['Situation', TEXTES.situations[etat.situation] ?? 'non renseignée']]
+    const nomComplet = type === 'longueur' ? vehiculeSansLongueur()
+      : x ? `${nomVehicule(x)}${l && l.gabarit !== 'sans-objet' ? ' · ' + l.etiquette : ''}` : ''
+    const lignes = [['Type de demande', libType]]
+    if (TEXTES.situations[etat.situation]) lignes.push(['Situation', TEXTES.situations[etat.situation]])      // « non renseignée » n'apprend rien à l'atelier
+    if (type === 'longueur' && nomComplet) lignes.push(['Véhicule', nomComplet])
     if (type === 'sur-mesure') {
       const l = etat.vehiculeLibre ?? {}, libre = [l.marque, l.modele, l.annee, l.longueur].map((x) => x?.trim()).filter(Boolean)
       lignes.push(['Véhicule', libre.length ? libre.join(' · ') + ' (hors liste)' : [nomMarque(etat.marque), 'modèle hors liste'].filter(Boolean).join(' · ')])
@@ -1079,12 +1088,15 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const recap = liste('recap', contact)
     remplir(recap, type === 'devis' ? tableDevis(d, { sections: false }).slice(0, -1) : [])
     for (const t of $$('[data-champ="total"]', contact)) { t.textContent = eurosOu(d.total) + (d.incomplet ? ' (incomplet)' : ''); montrer(t.parentElement, type === 'devis') }
+    // Sans devis chiffré : ni bloc « Total » (il ne restait que la mention), ni lien vers un détail vide.
+    montrer($('[data-bloc="contact-total"]', contact), type === 'devis')
+    montrer($('[data-action="detail"]', contact), type === 'devis')
     if (!form) return
     // Le bouton d'envoi de la page reste dans le formulaire (Webflow en a besoin) mais n'est pas montré : la barre porte le seul bouton.
     for (const b of $$('input[type="submit"], button[type="submit"], .cfg-envoi', form)) { b.classList.add('masque'); b.tabIndex = -1; b.setAttribute('aria-hidden', 'true') }
     if (etat.etape >= 3 && !etat.reference) etat.reference = reference()
     const champ = (nom, val) => { const el = $(`[data-champ-form="${nom}"]`, form); if (el) el.value = val ?? '' }
-    champ('type', TEXTES.demandes[type]); champ('reference', etat.reference); champ('vehicule', nomComplet || nomMarque(etat.marque))
+    champ('type', libType); champ('reference', etat.reference); champ('vehicule', nomComplet || nomMarque(etat.marque))
     champ('total', type === 'devis' ? eurosOu(d.total) : ''); champ('recap', type === 'devis' ? recapTexte(d) : '')
     champ('config', JSON.stringify({ ...etat, coordonnees: undefined, ui: undefined }))
     texte(racine, 'reference', etat.reference ?? '')
@@ -1096,6 +1108,12 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       else if (el !== doc.activeElement) el.value = val
     }
     majEnvoi()
+  }
+  /** « Renault Trafic 3 · longueur à confirmer » ; sans modèle choisi : « Renault · modèle et longueur à confirmer ». */
+  function vehiculeSansLongueur() {
+    const x = v()
+    if (x) return `${nomVehicule(x)} · longueur à confirmer`
+    return etat.marque ? `${nomMarque(etat.marque)} · modèle et longueur à confirmer` : ''
   }
   const reference = () => `KP-${new Date().getFullYear()}-${Math.floor((Date.now() / 1000) % 9000) + 1000}`
 
@@ -1415,7 +1433,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     etat = R.nettoyer(etat, cat)
     const d = R.devis(etat, cat)
     etat.resume = d.lignes.length ? { recap: recapTexte(d), total: d.total, vehicule: v() ? nomVehicule(v()) : null,
-      devis: resumePourListe(d, { vehicule: v() ? nomVehicule(v()) : null, image: R.kit(etat, cat)?.visuel ?? null, imageMontage: R.optMontage(cat)?.visuel ?? null }) } : null
+      devis: resumePourListe(d, { vehicule: v() ? nomVehicule(v()) : null, image: R.kit(etat, cat)?.visuel ?? null, imageMontage: R.optMontage(cat)?.visuel || IMAGE_MONTAGE }) } : null
     if (!recu) sauver(etat)                                     // un état reçu d'un autre onglet n'est pas réécrit : sinon deux onglets se répondent sans fin
     const focus = cleFocus(doc.activeElement)
     rendreEtapes(); rendre11(); rendre12(); rendre21(d); rendre31(d); rendreBarre(d); rendreVolet()
@@ -1715,8 +1733,15 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     recommencer() { if (modale('zero')) ouvrirModale('zero'); else recommencer() },
     // Lien de 1.2 : on revient en 1.1 sur le bloc « marque, modèle, année, longueur » ; la demande part de son bouton.
     'hors-liste'() { etat.horsListe = true; etat.marque = null; etat.demande = null; allerA(0); $('[data-libre="marque"]', racine)?.focus() },
-    'longueur-inconnue'() { etat.demande = 'conseil'; etat.etapeDemande = etat.etape; allerA(3) },
-    'ouvrir-hors-liste'() { etat.horsListe = !etat.horsListe; if (etat.horsListe) etat.marque = null; rendre(); if (etat.horsListe) $('[data-libre="marque"]', racine)?.focus() },
+    // « Je ne connais pas ma longueur » : le visiteur a un véhicule, il lui manque la longueur (pas une demande « sans véhicule »).
+    'longueur-inconnue'() { etat.demande = 'longueur'; etat.etapeDemande = etat.etape; allerA(3) },
+    'ouvrir-hors-liste'() {
+      etat.horsListe = !etat.horsListe; if (etat.horsListe) etat.marque = null; rendre()
+      if (!etat.horsListe) return
+      // La tuile est en bas de la grille des marques, le formulaire au-dessus : on y remonte, puis le curseur va dans « Marque ».
+      $('[data-bloc="hors-liste"]', racine)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+      $('[data-libre="marque"]', racine)?.focus({ preventScroll: true })
+    },
     'demande-sur-mesure'() { etat.horsListe = true; etat.demande = 'sur-mesure'; etat.etapeDemande = etat.etape; allerA(3) },
     'demande-conseil'() { etat.demande = 'conseil'; etat.etapeDemande = etat.etape; allerA(3) },
     recherche() { const c = $('[data-recherche]', racine); c?.closest('.cfg_nav')?.classList.add('cherche'); c?.focus() },
@@ -1862,6 +1887,13 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   form?.addEventListener('change', surSaisie)
   // Véhicule hors liste (étape 1.1) : saisie libre gardée dans l'état, jamais envoyée par ce formulaire.
   const formLibre = $('[data-form="hors-liste"]', racine)
+  // Champs du véhicule hors liste : même dessin que les coordonnées (classe Webflow cfg-champ), libellés reliés, clavier adapté (15/12).
+  for (const c of $$('[data-libre]', formLibre ?? racine)) {
+    c.classList.add('cfg-champ'); c.setAttribute('autocomplete', 'off'); c.setAttribute('enterkeyhint', c.dataset.libre === 'longueur' ? 'done' : 'next')
+    const lib = c.previousElementSibling
+    if (lib?.tagName === 'LABEL' && c.id) lib.htmlFor = c.id
+    if (c.dataset.libre === 'annee') { c.setAttribute('inputmode', 'numeric'); c.maxLength = 4 }
+  }
   formLibre?.addEventListener('input', (ev) => {
     const c = ev.target.closest?.('[data-libre]'); if (!c) return
     etat.vehiculeLibre ??= {}; etat.vehiculeLibre[c.dataset.libre] = c.value

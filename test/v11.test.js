@@ -969,3 +969,73 @@ describe('navigation du 15/12 : retour nommé, lien au-dessus du titre, historiq
     expect(etapes()).toEqual(['2.1'])
   })
 })
+
+describe('retours mobile du 15/12 (14 h)', () => {
+  it('« Je ne connais pas ma longueur » : demande de conseil sur la longueur, véhicule repris, ni total ni détail', () => {
+    clic('[data-liste="marques"] [data-marque="renault"]')
+    clic('[data-action="longueur-inconnue"]')
+    expect(app.etat().demande).toBe('longueur')
+    expect(app.etat().etape).toBe(3)
+    const contact = $('[data-zone="contact"]')
+    expect($('[data-champ="titre-contact"]').textContent).toBe('Vérifions la longueur ensemble.')
+    expect(contact.textContent).toContain('Conseil (longueur à confirmer)')
+    expect(contact.textContent).toContain('Renault · modèle et longueur à confirmer')
+    expect(contact.textContent).not.toContain('pas encore de véhicule')
+    expect(contact.textContent).not.toContain('non renseignée')
+    expect(contact.querySelector('[data-action="detail"]').classList.contains('masque')).toBe(true)
+    expect($('[data-champ="label-mot"]').textContent).toContain('ce que vous savez de votre véhicule')
+    // Retour : on revient au choix du modèle, la demande est oubliée
+    clic('[data-action="precedent"]')
+    expect(app.etat().demande).toBe(null)
+    expect(etapes()).toEqual(['1.2'])
+  })
+
+  it('« Je ne connais pas ma longueur » avec un modèle déjà choisi : « Renault … · longueur à confirmer »', () => {
+    clic('[data-liste="marques"] [data-marque="renault"]')
+    const x = cat.vehicules.find((v) => v.marque === 'renault' && v.statut !== 'a-creer' && v.statut !== 'retire')
+    app.modifier((e) => { e.vehicule = x.slug })
+    clic('[data-action="longueur-inconnue"]')
+    expect($('[data-zone="contact"]').textContent).toMatch(/Renault .+ · longueur à confirmer/)
+  })
+
+  it('devis : la situation non renseignée n\'apparaît plus, le détail reste proposé', () => {
+    kitEtFinition()
+    app.allerA(3)
+    const contact = $('[data-zone="contact"]')
+    expect(contact.textContent).toContain('Devis de configuration')
+    expect(contact.textContent).not.toContain('non renseignée')
+    expect(contact.querySelector('[data-action="detail"]').classList.contains('masque')).toBe(false)
+  })
+
+  it('véhicule hors liste : champs au dessin des coordonnées, libellés reliés, barre masquée tant que le formulaire est ouvert', () => {
+    const barre = $('[data-zone="barre"]')
+    expect(barre.classList.contains('cfg_barre--vide')).toBe(false)
+    clic('[data-action="ouvrir-hors-liste"]')
+    for (const c of $$('[data-libre]')) {
+      expect(c.classList.contains('cfg-champ')).toBe(true)
+      expect(c.getAttribute('autocomplete')).toBe('off')
+    }
+    expect($('[data-libre="annee"]').getAttribute('inputmode')).toBe('numeric')
+    expect($('[data-libre="longueur"]').getAttribute('enterkeyhint')).toBe('done')
+    expect(barre.classList.contains('cfg_barre--vide')).toBe(true)
+    clic('[data-liste="marques"] [data-marque="renault"]')
+    expect(barre.classList.contains('cfg_barre--vide')).toBe(false)
+  })
+
+  it('« Mon devis » : la ligne « Kapam monte à l\'atelier » a une vignette même sans visuel dans le CMS', async () => {
+    const { IMAGE_MONTAGE } = await import('../src/v11/config.js')
+    kitEtFinition()
+    app.modifier((e) => { e.montage = 'atelier' })
+    const m = app.etat().resume?.devis?.montage
+    expect(m).toBeTruthy()
+    expect(m.image).toBe(R.optMontage(cat)?.visuel || IMAGE_MONTAGE)
+    expect(IMAGE_MONTAGE.startsWith('data:image/svg+xml,')).toBe(true)
+  })
+
+  it('viewport-fit=cover posé une seule fois sur la balise viewport', async () => {
+    const { couvrirEcran } = await import('../src/v11/main.js')
+    document.head.innerHTML = '<meta name="viewport" content="width=device-width, initial-scale=1">'
+    couvrirEcran(document); couvrirEcran(document)
+    expect($('meta[name="viewport"]').content).toBe('width=device-width, initial-scale=1, viewport-fit=cover')
+  })
+})

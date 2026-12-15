@@ -20,9 +20,19 @@ export function migrer(e) {
   return { ...e, etape, v: 11, ui: { groupe: 'kit' }, packs: {}, demande: null, reference: undefined, envoye: undefined }
 }
 
+/**
+ * viewport-fit=cover : sans lui, iOS donne 0 à env(safe-area-inset-*) et la barre du bas ne peut pas
+ * s'écarter de l'indicateur d'accueil ni des coins arrondis de l'écran (retour de Thomas du 15/12, Chrome sur iPhone).
+ */
+export function couvrirEcran(doc) {
+  const m = doc.querySelector('meta[name="viewport"]')
+  if (m && !/viewport-fit/.test(m.content)) m.content = `${m.content.replace(/[\s,]+$/, '')}, viewport-fit=cover`
+}
+
 function demarrer() {
   const racine = document.querySelector('[data-config="v11"]')
   if (!racine) return
+  couvrirEcran(document)
   poserStyles(document)
   const brut = lireCatalogue(document)
   const catalogue = indexer(brut)

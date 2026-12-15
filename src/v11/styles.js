@@ -49,7 +49,7 @@ export const CSS_V11 = `
 }
 @media screen and (max-width:991px){
   /* En-tête : logo et « Une question ? » seulement */
-  .config_header .cfgh{grid-template-columns:1fr auto;padding:0 1rem}
+  .config_header .cfgh{grid-template-columns:1fr auto;padding:0 16px}
   .cfgh_etapes{display:none}
   .cfgh_logo svg{width:64px;height:30px}
   /* L'en-tête part avec la page ; la 3D colle tout en haut */
@@ -78,16 +78,31 @@ export const CSS_V11 = `
   body.scene-plein .cfg_scene{height:100%!important}
   body.scene-plein .scene3d .haut,body.scene-plein .scene3d .taille3d{top:28px}
 }
+/* Véhicule hors liste (15/12) : libellés lisibles, un peu d'air entre les deux rangées ; barre masquée tant que le formulaire est ouvert */
+[data-config="v11"] [data-bloc="hors-liste"] .form_field-label{font-size:14px;line-height:20px;margin-bottom:6px;color:#44403c}
+[data-config="v11"] [data-bloc="hors-liste"] .cfg_deux + .cfg_deux{margin-top:16px}
+[data-config="v11"] .cfg_barre.cfg_barre--vide{display:none!important}
+[data-config="v11"] [data-bloc="hors-liste"]{scroll-margin-top:16px}
+/* « Votre projet » (étape Coordonnées) : une valeur longue passe à la ligne au lieu de recouvrir son libellé (15/12) */
+[data-config="v11"] [data-liste="resume-demande"] .cfg_recap-lib{flex:0 0 auto;max-width:45%}
+[data-config="v11"] [data-liste="resume-demande"] .cfg_recap-montant{flex:1 1 0;min-width:0;white-space:normal}
 @media screen and (max-width:991px) and (max-height:560px){
   /* Téléphone en paysage : rien ne colle */
   .cfg_visuel,[data-config="v11"] .cfg_nav{position:relative!important;top:auto!important}
+  /* viewport-fit=cover (main.js) : en paysage, le contenu s'écarte de l'encoche et des coins */
+  .config_header,[data-config="v11"] .cfg_app{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 }
 @media screen and (max-width:767px),screen and (max-width:991px) and (max-height:560px){
+  /* Véhicule hors liste : une colonne sur téléphone (15/12) */
+  [data-config="v11"] [data-bloc="hors-liste"] .cfg_deux{grid-template-columns:minmax(0,1fr);row-gap:16px}
   /* Barre du bas compacte : flèche retour, montant et Résumé, bouton suivant */
-  [data-config="v11"] .cfg_app{padding-bottom:72px}
-  [data-config="v11"] .cfg_barre{min-height:0;padding:6px 16px calc(6px + env(safe-area-inset-bottom,0px))}
+  /* 15/12, retour de Thomas sur iPhone : la barre était dans l'arrondi de l'écran et collée au bord.
+     Marges de 20 px sur les côtés et 16 px en bas au minimum ; la zone de l'indicateur d'accueil (safe-area,
+     lue grâce à viewport-fit=cover posé par main.js) est ajoutée quand la page descend jusqu'en bas de l'écran. */
+  [data-config="v11"] .cfg_app{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+  [data-config="v11"] .cfg_barre{min-height:0;padding:10px max(20px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
   [data-config="v11"] .cfg_barre-dedans{flex-wrap:nowrap;align-items:center;gap:12px}
-  [data-config="v11"] .cfg_barre [data-action="precedent"]{flex:none;width:40px;height:40px;min-height:0;padding:0;justify-content:center;align-items:center}
+  [data-config="v11"] .cfg_barre [data-action="precedent"]{flex:none;width:44px;height:44px;min-height:0;padding:0;justify-content:center;align-items:center}
   [data-config="v11"] .cfg_barre [data-action="precedent"] .cfg_barre-lib{display:none}
   [data-config="v11"] .cfg_barre-infos{flex:1 1 auto;min-width:0}
   [data-config="v11"] .cfg_barre-config,[data-config="v11"] .cfg_barre-decompo{display:none}
@@ -98,9 +113,11 @@ export const CSS_V11 = `
   [data-config="v11"] .cfg_barre-total [data-action="detail"]::after{content:"";position:absolute;left:-10px;right:-16px;top:-13px;bottom:-13px}
   [data-config="v11"] .cfg-lib-long{display:none}
   [data-config="v11"] .cfg-lib-court{display:inline}
-  [data-config="v11"] .cfg_barre .barre-suivant{flex:none;flex-basis:auto;order:0;width:auto;height:40px;min-height:0;padding:0 14px;font-size:14px;white-space:nowrap}
+  [data-config="v11"] .cfg_barre .barre-suivant{flex:none;flex-basis:auto;order:0;width:auto;height:44px;min-height:0;padding:0 16px;font-size:15px;white-space:nowrap}
+  /* Pied du volet « Résumé » : ses boutons restent au-dessus de l'indicateur d'accueil de l'iPhone (15/12) */
+  [data-config="v11"] .cfg_resume-pied{padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
   /* Message de confirmation : juste au-dessus de la barre, sur deux lignes si besoin plutôt que coupé */
-  [data-config="v11"] .cfg_toast{bottom:calc(69px + env(safe-area-inset-bottom,0px))!important;width:max-content;max-width:calc(100% - 32px);white-space:normal!important;border-radius:20px;padding-top:10px;padding-bottom:10px}
+  [data-config="v11"] .cfg_toast{bottom:calc(82px + env(safe-area-inset-bottom,0px))!important;width:max-content;max-width:calc(100% - 32px);white-space:normal!important;border-radius:20px;padding-top:10px;padding-bottom:10px}
 }
 `
 

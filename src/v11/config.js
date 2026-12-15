@@ -161,3 +161,16 @@ export const RECOMMANDES = {
   'peugeot-expert-post-2016': 'Compact et polyvalent, avec ses jumeaux Jumpy, Proace, Vivaro.',
   'volkswagen-t5-t6-t6-1': 'Le van de référence, très recherché à la revente.',
 }
+
+/**
+ * Vignette de la ligne « Kapam monte à l'atelier » dans « Mon devis » quand l'option du CMS n'a pas de visuel :
+ * une clé (icône Phosphor « wrench », licence MIT) sur le fond des vignettes du drawer. 15/12/2026, retour de Thomas.
+ */
+export const IMAGE_MONTAGE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 64"><rect width="76" height="64" fill="#edece6"/><path transform="translate(24 18) scale(.109375)" fill="#0c0a09" d="M226.76,69a8,8,0,0,0-12.84-2.88l-40.3,37.19-17.23-3.7-3.7-17.23,37.19-40.3A8,8,0,0,0,187,29.24,72,72,0,0,0,88,96,72.34,72.34,0,0,0,94,124.94L33.79,177c-.15.12-.29.26-.43.39a32,32,0,0,0,45.26,45.26c.13-.13.27-.28.39-.42L131.06,162A72,72,0,0,0,232,96,71.56,71.56,0,0,0,226.76,69ZM160,152a56.14,56.14,0,0,1-27.07-7,8,8,0,0,0-9.92,1.77L67.11,211.51a16,16,0,0,1-22.62-22.62L109.18,133a8,8,0,0,0,1.77-9.93,56,56,0,0,1,58.36-82.31l-31.2,33.81a8,8,0,0,0-1.94,7.1L141.83,108a8,8,0,0,0,6.14,6.14l26.35,5.66a8,8,0,0,0,7.1-1.94l33.81-31.2A56.06,56.06,0,0,1,160,152Z"/></svg>')
+
+/** Demande « Je ne connais pas ma longueur » (15/12) : textes propres à la v11, en plus de TEXTES (src/config.js, partagé avec « Mon devis »). */
+export const DEMANDE_LONGUEUR = {
+  type: 'Conseil (longueur à confirmer)',
+  contact: ['Vérifions la longueur ensemble.', "Dites-nous où vous joindre : un conseiller Kapam vérifie avec vous la longueur de votre véhicule, puis vous propose les kits adaptés et leur prix."],
+  mot: 'Année, version, ce que vous savez de votre véhicule (optionnel)',
+}

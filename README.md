@@ -100,6 +100,14 @@ Drawers (résumé, détail d'option, comparateur de kits), nuanciers avec décor
 - Titres d'étape (`data-titre-etape`) : `{marque}` est remplacé, comme dans `data-chapo-etape`.
 - Ordinateur (≥ 992 px) : la barre devient le pied de la colonne de droite (prix, mention, « Détail du devis », retour et suivant) et la 3D prend toute la hauteur ; styles dans `src/v11/styles.js`.
 
+
+## Retours mobile de Thomas (15/12/2026, 13 h 43)
+
+- Barre du bas sur téléphone : marges de 20 px sur les côtés, 16 px en bas, boutons de 44 px. `main.js` ajoute `viewport-fit=cover` à la balise viewport pour qu'iOS donne la zone de l'indicateur d'accueil (`env(safe-area-inset-bottom)`), ajoutée sous la barre et sous le pied du volet « Résumé ». En paysage, l'en-tête et l'application s'écartent de l'encoche.
+- « Je ne connais pas ma longueur » : nouvelle demande `longueur` (textes dans `DEMANDE_LONGUEUR`, `src/v11/config.js`). Récap : « Conseil (longueur à confirmer) », véhicule « … · longueur à confirmer ». Sans devis chiffré, le bloc « Total » et « Voir le détail de ma configuration » sont masqués ; la ligne « Situation » n'apparaît que si elle est renseignée.
+- Véhicule hors liste : champs avec la classe Webflow `cfg-champ` (dessin des coordonnées), une colonne sur téléphone, libellés reliés, clavier numérique pour l'année ; la barre est masquée tant que le formulaire est ouvert.
+- « Mon devis » : sans visuel sur l'option « Montage atelier » du CMS, la ligne « Kapam monte à l'atelier » reçoit `IMAGE_MONTAGE` (clé Phosphor « wrench », licence MIT).
+
 ## Contrat avec les pages boutique « Kits d'aménagement » (/boutique/kits-amenagement) et « Accessoires » (/boutique/accessoires)
 
 `dist/boutique.js` partage `lecture-cms.js`, `catalogue.js`, `regles.js` et `format.js` avec le configurateur : même zone `[data-cms-donnees]` (marques, véhicules + kits imbriqués, longueurs, grille, groupes), mêmes attributs.
