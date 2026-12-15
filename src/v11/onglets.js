@@ -24,7 +24,10 @@ export function brancherOnglets({ document: doc, racine }) {
       let dx = 0
       if (r.left < b.left + MARGE) dx = r.left - b.left - MARGE
       else if (r.right > b.right - MARGE) dx = r.right - b.right + MARGE
-      if (dx) barre.scrollBy({ left: dx, behavior: doux ? 'smooth' : 'auto' })
+      // Pas de défilement s'il ne peut rien changer (premier onglet contre le bord gauche, dernier contre le droit).
+      const max = barre.scrollWidth - barre.clientWidth
+      dx = Math.max(-barre.scrollLeft, Math.min(max - barre.scrollLeft, dx))
+      if (Math.abs(dx) > 1) barre.scrollBy({ left: dx, behavior: doux ? 'smooth' : 'auto' })
     }
     fondu()
   }
