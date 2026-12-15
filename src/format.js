@@ -31,7 +31,7 @@ export function phrasePaliers(paliers) {
 /** Libellé d'une ligne du devis (regles.devis renvoie des lignes structurées). */
 export function libelleLigne(l) {
   switch (l.type) {
-    case 'kit': return `Prix du kit — ${l.nomKit} · ${l.nomFinition}${l.longueur ? ' · ' + l.longueur : ''}`
+    case 'kit': return `Prix du kit — ${l.nomKit}${l.nomAgencement ? ' · ' + l.nomAgencement : ''} · ${l.nomFinition}${l.longueur ? ' · ' + l.longueur : ''}`
     case 'montage': return `Pose atelier clé en main — montage ${eurosOu(l.montantPose)} (${libellePalier(l.palier)}) + finitions comprises ${eurosOu(l.montantPostes)}`
     case 'vasp': return l.nom
     case 'option': return l.nom + (l.versions?.length ? ` — ${l.versions.join(', ')}` : '')

@@ -1,5 +1,5 @@
 import { base3d, texteNuanciers } from './nuanciers.js'
-import { grilleKit } from '../regles.js'
+import { ligneKit } from '../regles.js'
 
 /* Scène 3D de la v11 : branche le module de Thomas (3d/kapam-3d.js, repris tel quel du prototype) sur la page Webflow.
  *
@@ -70,7 +70,7 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
    *  null si le champ n'est pas exposé dans la page : la 3D garde alors sa règle kit + longueur. */
   function modeleCms() {
     if (!etat.kit) return null
-    const l = (grilleKit(etat, cat) ?? []).find((x) => x.kit === etat.kit && x.finition === etat.finition)
+    const l = ligneKit(etat, cat)      // la ligne de l'agencement choisi (simple colonne : travel_l1)
     const m = l?.modele ? String(l.modele).trim().toLowerCase().replace(/_triply$/, '') : ''
     return m || null
   }

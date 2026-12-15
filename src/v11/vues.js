@@ -619,6 +619,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       etatChoix(c, { selectionne: etat.finition === ff.slug, bloque: !!pk && !pk.dispo })
       return c
     }))
+    rendreAgencement(gKit, k, f)
 
     /* 2 · Couleurs et tissus */
     const liees = ok ? cat.options.filter((o) => publiable(o) && o.finitions.length && o.montage !== 'inclus')
@@ -843,6 +844,41 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
   /* ---------------------------------------------------------------- devis --- */
 
+  /** Bloc « Agencement » de l'onglet Kit (sous les finitions), créé ici : la page Webflow n'en a pas.
+   *  Deux agencements dans la grille (Travel des longs X83 et T5-T6) : deux cartes, double colonne d'office.
+   *  Un seul, renseigné (simple colonne des longs PSA, Vito, T4) : une ligne, sans choix. Rien de renseigné : bloc masqué. */
+  function rendreAgencement(gKit, k, f) {
+    const liste0 = liste('finitions', gKit)
+    const blocFinition = liste0?.closest('.cfg_bloc') ?? liste0?.parentElement
+    if (!blocFinition) return
+    let bloc = $('[data-bloc="agencement"]', gKit)
+    if (!bloc) {
+      bloc = doc.createElement('div'); bloc.className = blocFinition.className; bloc.dataset.bloc = 'agencement'
+      const h = doc.createElement('h2'); h.className = $('h2, .cfg_label', blocFinition)?.className || 'cfg_label'; h.textContent = 'Agencement'
+      const l = doc.createElement('div'); l.className = liste0.className; l.dataset.liste = 'agencements'
+      const n = doc.createElement('p'); n.className = 'cfg_sous'; n.dataset.champ = 'agencement-seul'
+      bloc.append(h, l, n)
+      blocFinition.after(bloc)
+    }
+    const ags = k && f ? R.agencements(etat, cat) : []
+    montrer(bloc, ags.length > 0)
+    const seul = ags.length === 1 ? ags[0] : null
+    const ligneLit = (a) => [R.AGENCEMENTS[a.slug].lit, a.ligne.lit].filter(Boolean).join(' · ')
+    texteOuRien(bloc, 'agencement-seul', seul ? `${R.AGENCEMENTS[seul.slug].nom}, ${ligneLit(seul)} : le seul agencement proposé sur ce véhicule.` : '')
+    const choisi = R.prixKit(etat, cat).agencement
+    const ref = ags[0], pRef = ref ? R.prixKit({ ...etat, agencement: ref.slug }, cat).prix : null
+    remplir(liste('agencements', bloc), ags.length > 1 ? ags.map((a) => {
+      const c = gab('finition'), pk = R.prixKit({ ...etat, agencement: a.slug }, cat)
+      c.dataset.agencement = a.slug
+      texte(c, 'nom', R.AGENCEMENTS[a.slug].nom); texteOuRien(c, 'sous', ligneLit(a))
+      texte(c, 'prix', a === ref || !R.num(pk.prix) || !R.num(pRef) ? `${eurosOu(pk.prix)} TTC` : pk.prix === pRef ? 'Même prix' : `${pk.prix > pRef ? '+' : '−'} ${euros(Math.abs(pk.prix - pRef))}`)
+      if (a === ref) barrerPrix(c, 'prix', pk.avant)
+      montrer($('[data-champ="photo"]', c), false)
+      etatChoix(c, { selectionne: choisi === a.slug })
+      return c
+    }) : [])
+  }
+
   /** Ligne du devis remisée : prix barré et « −10 % · au lieu de 2 195 € » en détail. */
   const remiseAffichee = (l) => (l.avant && l.remise ? { avant: l.avant, detail: `${libelleRemise(l.remise)} · au lieu de ${euros(l.avant)}` } : {})
 
@@ -851,7 +887,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const out = []
     for (const l of d.lignes) {
       if (!l) continue
-      if (l.type === 'kit') out.push({ g: 'kit', libelle: `${l.nomKit} · ${l.nomFinition}${l.longueur && !/sans objet/i.test(l.longueur) ? ' · ' + l.longueur : ''}`, montant: eurosOu(l.montant), val: l.montant, ...remiseAffichee(l) })
+      if (l.type === 'kit') out.push({ g: 'kit', libelle: `${l.nomKit}${l.nomAgencement ? ' · ' + l.nomAgencement : ''} · ${l.nomFinition}${l.longueur && !/sans objet/i.test(l.longueur) ? ' · ' + l.longueur : ''}`, montant: eurosOu(l.montant), val: l.montant, ...remiseAffichee(l) })
       else if (l.type === 'montage') {
         out.push({ g: 'montage', libelle: "Montage à l'atelier", detail: 'Prix selon le montant du devis.', montant: eurosOu(l.montantPose), val: l.montantPose })
         out.push({ g: 'montage', libelle: 'Préparation du fourgon', detail: l.postes.map((p) => p.nom).join(', '), montant: eurosOu(l.montantPostes), val: l.montantPostes })
@@ -1372,7 +1408,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     racine.dispatchEvent(new doc.defaultView.CustomEvent('kapam:configuration', { detail: { etat: structuredClone(etat), devis: d } }))
   }
 
-  const CLES_FOCUS = ['marque', 'kit', 'finition', 'version', 'case', 'situation', 'montage', 'modele', 'pack', 'exclusif', 'onglet', 'ouvrirGroupe', 'cle']
+  const CLES_FOCUS = ['marque', 'kit', 'finition', 'version', 'case', 'situation', 'montage', 'modele', 'pack', 'exclusif', 'onglet', 'ouvrirGroupe', 'cle', 'agencement']
   const tiret = (k) => k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())
   function cleFocus(el) {
     if (!el || !racine.contains(el) || !el.dataset) return null
@@ -1572,7 +1608,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   }
 
   const SELECTEUR = ['action', 'situation', 'marque', 'longueur', 'kit', 'finition', 'montage', 'version', 'case', 'nuance', 'decor', 'famille', 'exemple', 'autonomie', 'modele', 'vasp',
-    'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'sauver', 'option', 'reco', 'proposition'].map((k) => `[data-${k}]`).join(',')
+    'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'sauver', 'option', 'reco', 'proposition', 'agencement'].map((k) => `[data-${k}]`).join(',')
 
   function surClic(ev) {
     if (ev.target === $('[data-zone="volet-fond"]', racine)) { voletSlug = null; resumeOuvert = false; rendre(); return }
@@ -1614,6 +1650,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (ds.exemple !== undefined) { appliquerExemple(ds.exemple); return }
     if (ds.autonomie !== undefined) { etat.ui.autonomie = etat.ui.autonomie === ds.autonomie ? null : ds.autonomie; rendre(); return }
     if (ds.finition !== undefined) { etat.finition = ds.finition; rendre(); return }
+    if (ds.agencement !== undefined) { etat.agencement = ds.agencement; rendre(); return }
     if (ds.montageAlerte !== undefined) {
       const m = t.closest('dialog'); fermerModale(m)
       if (ds.montageAlerte === 'retirer') { for (const o of optionsAtelier()) decocher(o.slug); etat.montage = m?.dataset.vers || 'soi-meme'; rendre() }

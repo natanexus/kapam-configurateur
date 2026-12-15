@@ -1,6 +1,6 @@
 /* Lien de partage d'une configuration : l'état utile, en base64 pour URL, dans le fragment « #config=… ». */
 
-const CHAMPS = ['situation', 'marque', 'vehicule', 'longueur', 'kit', 'finition', 'montage', 'vasp', 'options', 'versions', 'cases', 'packs', 'attributs']
+const CHAMPS = ['situation', 'marque', 'vehicule', 'longueur', 'kit', 'finition', 'agencement', 'montage', 'vasp', 'options', 'versions', 'cases', 'packs', 'attributs']
 const vide = (x) => x == null || x === '' || x === false || (typeof x === 'object' && !Object.keys(x).length)
 
 /** État → « #config=… » (sans les coordonnées ni l'état d'affichage). */
@@ -27,7 +27,7 @@ export function decoder(fragment) {
     for (const c of CHAMPS) if (c in o) e[c] = o[c]
     const objet = (x) => x && typeof x === 'object' && !Array.isArray(x)
     for (const c of ['options', 'versions', 'cases', 'packs', 'attributs']) if (c in e && !objet(e[c])) delete e[c]
-    for (const c of ['marque', 'vehicule', 'longueur', 'kit', 'finition', 'montage', 'situation']) if (c in e && typeof e[c] !== 'string') delete e[c]
+    for (const c of ['marque', 'vehicule', 'longueur', 'kit', 'finition', 'agencement', 'montage', 'situation']) if (c in e && typeof e[c] !== 'string') delete e[c]
     return e
   } catch {
     return null

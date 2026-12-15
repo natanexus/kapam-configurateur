@@ -35,6 +35,7 @@ export const etatVide = () => ({
   demande: null,        // null | 'conseil' | 'sur-mesure'
   horsListe: false,
   vehiculeLibre: {},
+  agencement: null,     // 'simple-colonne' | 'double-colonne' | null (Travel des longs X83 et T5-T6, champ CMS « Version »)
 })
 
 /* ------------------------------------------------------------ accès --- */
@@ -71,15 +72,39 @@ export function grilleKit(e, c) {
 export const remiseLigne = (l, c) => meilleure([l, c.par.finitions.get(l.finition),
   { remise: l.remiseFinition, finRemise: l.finRemiseFinition }], c.maintenant)
 
-/** { prix, avant, remise, dispo, aCompleter } : prix remisé ; avant = prix sans remise s'il y en a une ;
- *  aCompleter = véhicule sans grille ; dispo = false si la combinaison n'existe pas. */
+/* Agencement (champ CMS « Version » de la grille) : sur certains véhicules longs, le Travel existe en
+ * « Double colonne · lit standard » et « Simple colonne · grand lit » (Willy, 14/12/2026). Double colonne d'office. */
+export const AGENCEMENTS = {
+  'double-colonne': { nom: 'Double colonne', libelle: 'double colonne', lit: 'lit standard' },
+  'simple-colonne': { nom: 'Simple colonne', libelle: 'simple colonne', lit: 'grand lit' },
+}
+export const agencementDe = (l) => (/simple/i.test(l?.version ?? '') ? 'simple-colonne' : /double/i.test(l?.version ?? '') ? 'double-colonne' : null)
+
+/** Lignes chiffrées d'un kit et d'une finition pour le véhicule et sa longueur (une par agencement). */
+export const lignesKit = (e, c, slugKit = e.kit, slugFinition = e.finition) =>
+  (grilleKit(e, c) ?? []).filter((x) => x.kit === slugKit && x.finition === slugFinition && num(x.prix))
+
+/** Ligne retenue : l'agencement choisi s'il existe, sinon la double colonne, sinon la première. */
+export function ligneKit(e, c, slugKit = e.kit, slugFinition = e.finition) {
+  const l = lignesKit(e, c, slugKit, slugFinition)
+  return l.find((x) => e.agencement && agencementDe(x) === e.agencement) ?? l.find((x) => agencementDe(x) === 'double-colonne') ?? l[0] ?? null
+}
+
+/** Agencements renseignés pour ce kit et cette finition : [{ slug, ligne }], double colonne en tête ; vide si la grille n'en dit rien. */
+export const agencements = (e, c, slugKit = e.kit, slugFinition = e.finition) => lignesKit(e, c, slugKit, slugFinition)
+  .map((ligne) => ({ slug: agencementDe(ligne), ligne })).filter((x) => x.slug)
+  .sort((a, b) => (a.slug === 'double-colonne' ? -1 : 0) - (b.slug === 'double-colonne' ? -1 : 0))
+
+/** { prix, avant, remise, dispo, aCompleter, agencement, lit } : prix remisé ; avant = prix sans remise s'il y en a une ;
+ *  aCompleter = véhicule sans grille ; dispo = false si la combinaison n'existe pas ; agencement et lit de la ligne retenue. */
 export function prixKit(e, c, slugKit = e.kit, slugFinition = e.finition) {
   const gr = grilleKit(e, c)
-  if (!gr) return { prix: null, avant: null, remise: 0, dispo: true, aCompleter: true }
-  const l = gr.find((x) => x.kit === slugKit && x.finition === slugFinition)
-  const brut = l && num(l.prix) ? l.prix : null
+  if (!gr) return { prix: null, avant: null, remise: 0, dispo: true, aCompleter: true, agencement: null, lit: null }
+  const l = ligneKit(e, c, slugKit, slugFinition)
+  const brut = l ? l.prix : null
   const pct = brut === null ? 0 : remiseLigne(l, c)
-  return { prix: brut === null ? null : remiser(brut, pct), avant: pct ? brut : null, remise: pct, dispo: brut !== null, aCompleter: false }
+  return { prix: brut === null ? null : remiser(brut, pct), avant: pct ? brut : null, remise: pct, dispo: brut !== null, aCompleter: false,
+    agencement: agencementDe(l), lit: l?.lit ?? null }
 }
 
 /** Plus petit prix remisé du kit pour ce véhicule : { prix, avant, remise } (prix null si aucun). */
@@ -269,7 +294,9 @@ export function devis(e, c) {
   const k = kit(e, c), f = finition(e, c)
   if (k && f) {
     const pk = prixKit(e, c)
+    const ag = agencements(e, c).length ? pk.agencement : null
     lignes.push({ type: 'kit', kit: k.slug, nomKit: nomKit(k, e, c), finition: f.slug, nomFinition: f.nom,
+      agencement: ag, nomAgencement: ag ? AGENCEMENTS[ag].libelle : null, lit: ag ? pk.lit : null,
       longueur: gabarit(e, c) === 'sans-objet' ? null : longueur(e, c)?.etiquette ?? null, montant: pk.prix, avant: pk.avant, remise: pk.remise, aCompleter: pk.aCompleter })
   }
   // Options offertes avec le kit : juste sous le kit, à 0 €.
@@ -326,6 +353,8 @@ export function nettoyer(e0, c) {
   const kv = vehicule(e, c)?.kits
   if (e.kit && kv?.length && !kv.includes(e.kit)) { e.kit = null; e.finition = null }
   if (e.kit && e.finition && vehicule(e, c) && !prixKit(e, c).dispo) e.finition = null
+  // Agencement qui n'existe plus pour ce kit, cette finition ou cette longueur : on revient à celui d'office, sans message.
+  if (e.agencement && !agencements(e, c).some((a) => a.slug === e.agencement)) e.agencement = null
   if (e.finition !== 'best') { e.attributs.stratifie = ''; e.attributs.stratifie2 = '' }
   if (!e.options[SLUG_BICOLORE]) e.attributs.stratifie2 = ''
   // Tant que le fichier des nuanciers est en cours de chargement (v11), on ne juge pas les gammes enregistrées.

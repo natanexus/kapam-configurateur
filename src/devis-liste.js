@@ -168,7 +168,7 @@ export function resumePourListe(d, { vehicule = null, image = null, imageMontage
   const cible = [vehicule, k.longueur].filter(Boolean).join(' ')
   const manque = [k, ...autres].some((l) => nombre(l.montant) === null)
   return {
-    titre: `${k.nomKit} ${k.nomFinition}${cible ? ' — ' + cible : ''}`,
+    titre: `${k.nomKit}${k.nomAgencement ? ' ' + k.nomAgencement : ''} ${k.nomFinition}${cible ? ' — ' + cible : ''}`,
     detail,
     montant: manque ? null : Math.round([k, ...autres].reduce((s, l) => s + l.montant, 0) * 100) / 100,
     image,
