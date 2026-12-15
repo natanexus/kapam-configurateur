@@ -3,7 +3,7 @@
  * Ici : le fondu sur le bord où il reste des onglets à voir (data-fondu = « g », « d » ou « gd »), et l'onglet en cours
  * ramené dans la barre à chaque rendu (« Suivante : Montage » ouvrait un onglet resté caché à droite). */
 
-const MARGE = 28      // l'onglet en cours s'arrête à cette distance du bord, hors du fondu
+const MARGE = 56      // l'onglet en cours s'arrête à cette distance du bord : au-delà du fondu (48 px)
 
 export function brancherOnglets({ document: doc, racine }) {
   const barre = racine?.querySelector('.cfg_onglets')
