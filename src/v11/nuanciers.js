@@ -66,6 +66,8 @@ export function depuisCms(brut) {
   if (!gammes.length || !decors.length) return null
   // Fond non lié au champ Couleur dans le Designer : tous les décors portent la couleur de la classe, on l'ignore.
   const sansLiaison = decors.length > 1 && decors.every((d) => d.couleur === decors[0].couleur)
+  // « Par défaut » présent sur tous les décors = visibilité non liée à l'interrupteur dans le Designer : on l'ignore.
+  const sansDefaut = decors.length > 1 && decors.every((d) => d.defaut)
   const out = {}
   for (const [cle, table] of Object.entries(TABLES)) {
     const G = gammes.filter((g) => g.nuancier === table).sort(parOrdre)
@@ -79,7 +81,7 @@ export function depuisCms(brut) {
     out[cle] = {
       gammes: G.map((g) => ({ slug: g.slug, nom: g.nom, prix: g.supplement || 0, note: g.note ?? '' })),
       familles: [...FAMILLES.filter((f) => familles.has(f)), ...[...familles].filter((f) => !FAMILLES.includes(f))],
-      decors: D.map((d) => ({ id: d['cle-3d'] ?? d.slug, nom: d.nom, ref: d.reference ?? d.nom, gamme: d.gamme, famille: d.famille ?? '', hex: (!sansLiaison && d.couleur) || '', image: d.visuel ?? '', detail: d.detail ?? '' })),
+      decors: D.map((d) => ({ id: d['cle-3d'] ?? d.slug, nom: d.nom, ref: d.reference ?? d.nom, gamme: d.gamme, famille: d.famille ?? '', hex: (!sansLiaison && d.couleur) || '', image: d.visuel ?? '', detail: d.detail ?? '', defaut: !sansDefaut && !!d.defaut })),
     }
   }
   return Object.keys(out).length ? out : null

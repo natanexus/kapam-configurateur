@@ -588,6 +588,13 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
       const bloc = () => $$('[data-liste="nuanciers"] .cfg_nuancier')[0]
       const decors = () => [...bloc().querySelectorAll('[data-decor="stratifie"]')]
       expect(decors().length).toBe(N.decors.filter((d) => d.gamme === incluse.slug).length)
+      // Point 3 (15/12) : en Best, un stratifié et des housses sont posés d'office, jamais « À choisir » ; le mobilier bicolore n'est pas pris.
+      const premier = N.decors.find((d) => d.gamme === incluse.slug)
+      expect(app.etat().attributs).toMatchObject({ stratifie: incluse.slug, stratifie_decor: premier.id })
+      expect(app.etat().attributs.literie_decor).toBe(R.decorParDefaut(cat, 'literie').id)
+      expect(app.etat().attributs.stratifie2_decor ?? '').toBe('')
+      expect(app.etat().options['mobilier-bicolore']).toBeFalsy()
+      expect(bloc().querySelector('[data-champ="choisi"]').textContent).toContain(premier.nom)
       const avant = R.devis(app.etat(), cat).total
       bloc().querySelector(`[data-nuance="stratifie"][data-valeur="${payante.slug}"]`).click()
       expect(decors().length).toBe(N.decors.filter((d) => d.gamme === payante.slug).length)
@@ -599,8 +606,12 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
       const f = bloc().querySelectorAll('[data-famille="stratifie"]')[1]; f.click()
       expect(decors().every((b) => N.decors.find((x) => x.id === b.dataset.valeur).famille === f.dataset.valeur)).toBe(true)
       bloc().querySelector(`[data-nuance="stratifie"][data-valeur="${incluse.slug}"]`).click()
-      expect(app.etat().attributs.stratifie_decor).toBe('')
+      expect(app.etat().attributs.stratifie_decor).toBe(premier.id)        // celui d'office de la gamme incluse
       expect(R.devis(app.etat(), cat).total).toBe(avant)
+      // Retour en Soft : plus de stratifié, les housses gardent leur décor
+      app.modifier((e) => { e.finition = 'soft' })
+      expect(app.etat().attributs.stratifie_decor ?? '').toBe('')
+      expect(app.etat().attributs.literie_decor).toBeTruthy()
     } finally { cat.nuanciers = undefined }
   })
 

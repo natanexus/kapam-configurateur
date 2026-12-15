@@ -286,6 +286,23 @@ export const decorChoisi = (e, c, cle) => {
 }
 
 /**
+ * Décor posé d'office (note configurateur, point 3, 15/12) : tant que le client n'a rien choisi, la 3D et le devis
+ * montrent un vrai coloris, jamais « À choisir » ni les matières du fichier 3D.
+ * Dans une gamme donnée : le décor coché « Par défaut » dans le CMS s'il en fait partie, sinon le premier par Ordre.
+ * Sans gamme : le décor « Par défaut » du nuancier, sinon le premier de la gamme incluse par Ordre.
+ */
+export function decorParDefaut(c, cle, gamme) {
+  const n = NUANCES.find((x) => x[0] === cle), N = n && c?.nuanciers?.[n[1]]
+  if (!N?.decors?.length) return null
+  const proposees = gammesProposees(N.gammes)
+  const ok = new Set(proposees.map((g) => g.slug))
+  const D = N.decors.filter((d) => ok.has(d.gamme))
+  if (gamme) { const G = D.filter((d) => d.gamme === gamme); return G.find((d) => d.defaut) ?? G[0] ?? null }
+  const inclus = proposees.find((g) => !g.prix)?.slug
+  return D.find((d) => d.defaut) ?? D.find((d) => d.gamme === inclus) ?? D[0] ?? null
+}
+
+/**
  * Lignes du récapitulatif. Chaque ligne : { type, montant, ... } ; le libellé est construit par la vue.
  * total = somme des montants connus ; incomplet = au moins un montant inconnu.
  */
@@ -363,6 +380,15 @@ export function nettoyer(e0, c) {
     if (e.attributs[cle + '_decor'] && c.nuanciers && !decorChoisi(e, c, cle)) e.attributs[cle + '_decor'] = ''
   }
   for (const [cle] of NUANCES) if (!e.attributs[cle] && e.attributs[cle + '_decor']) e.attributs[cle + '_decor'] = ''
+  // Point 3 (15/12) : dès qu'un kit est montré, stratifié (Best) et housses portent un décor. Le deuxième stratifié reste
+  // à choisir : tant qu'il ne l'est pas, la 3D habille tout le mobilier du premier.
+  if (e.kit && e.finition && c.nuanciers && !c.nuanciersEnAttente) {
+    for (const cle of e.finition === 'best' ? ['stratifie', 'literie'] : ['literie']) {
+      if (e.attributs[cle + '_decor']) continue
+      const d = decorParDefaut(c, cle, e.attributs[cle])
+      if (d) { e.attributs[cle] = d.gamme; e.attributs[cle + '_decor'] = d.id }
+    }
+  }
   if (e.montage !== 'atelier') e.vasp = false
 
   let change

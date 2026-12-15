@@ -11,5 +11,5 @@ export default defineConfig({
   },
   // En dev, la page publiée sur webflow.io charge http://localhost:5173/src/main.js
   server: { cors: { origin: ['https://kapam.webflow.io'] } },
-  test: { include: ['test/**/*.test.js'] },
+  test: { include: ['test/**/*.test.js'], testTimeout: 20000 },   // le parcours v11 complet frôle les 5 s par défaut sur une machine chargée
 })

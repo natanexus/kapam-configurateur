@@ -59,6 +59,9 @@ function lireItem(el) {
   if (reco || el.dataset.item === 'vehicules') o.recommande = !!reco && !reco.classList.contains('w-condition-invisible')
   const offerte = el.querySelector(':scope > [data-champ="offerte"]')
   if (offerte) o.offerte = !offerte.classList.contains('w-condition-invisible')
+  // Interrupteur « Par défaut » des décors (15/12) : repère rendu seulement quand il est activé.
+  const defaut = el.querySelector(':scope > [data-champ="defaut"]')
+  if (defaut) o.defaut = !defaut.classList.contains('w-condition-invisible')
   for (const liste of el.querySelectorAll(':scope > [data-refs]')) {
     o[liste.dataset.refs] = [...liste.querySelectorAll('[data-ref]')].map((r) => vide(r.dataset.ref)).filter(Boolean)
   }

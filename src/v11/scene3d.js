@@ -60,7 +60,7 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
   if (!win || !scene || !cadre) return null
   const BASE = base ?? base3d(win)
 
-  let etat = app.etat(), lance = false, page = null, avant = null
+  let etat = app.etat(), lance = false, page = null, avant = null, kitAvant = null
   // Les fichiers 3D relient leurs pièces aux options par le nom du catalogue. Quand le CMS renomme une option,
   // son ancien nom reste un repère de la 3D : NOMS_3D le garde, sinon la pièce ne s'affiche plus.
   const nomsDe = (o) => [o.nom, NOMS_3D[o.slug]].filter(Boolean)
@@ -124,8 +124,14 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
     }
     page.replaceChildren(col)
     scene.classList.toggle('avec-3d', etat.etape === 2)   // les puces natives (factices) restent masquées dès que la 3D est chargée
+    // Choix ou changement de kit (point 3, 15/12) : vue d'ensemble « Côté cuisine », pas de gros plan sur les options
+    // offertes avec le kit, qui se cochent au même moment.
+    const kit = visible ? [etat.kit, etat.vehicule, etat.longueur].join('|') : kitAvant
+    const nouveauKit = visible && !!etat.kit && kitAvant !== null && kit !== kitAvant
+    if (visible) kitAvant = kit
+    if (nouveauKit) win.setTimeout(() => win.kapam3d?.vue?.(0), 0)
     // Une option qui vient d'être cochée : le module cadre la caméra sur sa pièce (évènement change).
-    const nouvelles = avant ? [...coches].filter((id) => !avant.has(id)) : []
+    const nouvelles = avant && !nouveauKit ? [...coches].filter((id) => !avant.has(id)) : []
     if (visible && nouvelles.length && nouvelles.length <= 2) {
       win.setTimeout(() => {
         for (const id of nouvelles) page.querySelector(`input[data-option="${id}"]`)?.dispatchEvent(new win.Event('change', { bubbles: true }))
