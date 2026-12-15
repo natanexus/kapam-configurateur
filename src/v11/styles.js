@@ -61,6 +61,12 @@ export const CSS_V11 = `
   [data-config="v11"] .cfg_onglets{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   [data-config="v11"] .cfg_onglets::-webkit-scrollbar{display:none}
   [data-config="v11"] .cfg_onglet{flex-shrink:0;white-space:nowrap}
+  /* Audit mobile du 15/12 : la barre défile jusqu'au bord de l'écran (pas jusqu'à la marge de 16 px de .cfg_nav),
+     et un fondu montre le côté où il reste des onglets (data-fondu posé par onglets.js) */
+  [data-config="v11"] .cfg_onglets{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px;scroll-padding-inline:16px}
+  [data-config="v11"] .cfg_onglets[data-fondu=d]{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent)}
+  [data-config="v11"] .cfg_onglets[data-fondu=g]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 48px);mask-image:linear-gradient(90deg,transparent,#000 48px)}
+  [data-config="v11"] .cfg_onglets[data-fondu=gd]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 48px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,transparent,#000 48px,#000 calc(100% - 48px),transparent)}
   [data-config="v11"] .cfg_onglet-loupe{order:-1}
   [data-config="v11"] .cfg_nav:not(.cherche) .cfg_recherche{display:none}
   [data-config="v11"] .cfg_nav.cherche .cfg_recherche{margin-top:6px}
@@ -87,7 +93,9 @@ export const CSS_V11 = `
   [data-config="v11"] .cfg_barre-config,[data-config="v11"] .cfg_barre-decompo{display:none}
   [data-config="v11"] .cfg_barre-total{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:0}
   [data-config="v11"] .cfg_barre-total .cfg_montant{line-height:22px}
-  [data-config="v11"] .cfg_barre-total [data-action="detail"]{font-size:13px;line-height:18px}
+  [data-config="v11"] .cfg_barre-total [data-action="detail"]{font-size:13px;line-height:18px;position:relative}
+  /* Audit mobile du 15/12 : « Détail » ne fait que 18 px de haut ; sa zone de toucher passe à 44 px sans changer le dessin */
+  [data-config="v11"] .cfg_barre-total [data-action="detail"]::after{content:"";position:absolute;left:-10px;right:-16px;top:-13px;bottom:-13px}
   [data-config="v11"] .cfg-lib-long{display:none}
   [data-config="v11"] .cfg-lib-court{display:inline}
   [data-config="v11"] .cfg_barre .barre-suivant{flex:none;flex-basis:auto;order:0;width:auto;height:40px;min-height:0;padding:0 14px;font-size:14px;white-space:nowrap}

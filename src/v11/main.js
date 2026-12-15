@@ -6,6 +6,7 @@ import { creerApp } from './vues.js'
 import { brancherScene3d } from './scene3d.js'
 import { chargerNuanciers, depuisCms, completer } from './nuanciers.js'
 import { poserStyles } from './styles.js'
+import { brancherOnglets } from './onglets.js'
 import { etatDuLien } from './partage.js'
 import { etatVide } from '../regles.js'
 
@@ -50,6 +51,7 @@ function demarrer() {
   racine.addEventListener('kapam:configuration', nuanciers)
   nuanciers()
   const scene3d = brancherScene3d({ document, racine, catalogue, app })
+  brancherOnglets({ document, racine })
   window.kapamConfigurateur = { app, catalogue, scene3d }
 }
 
