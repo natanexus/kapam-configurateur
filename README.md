@@ -107,6 +107,7 @@ Drawers (résumé, détail d'option, comparateur de kits), nuanciers avec décor
 - « Je ne connais pas ma longueur » : nouvelle demande `longueur` (textes dans `DEMANDE_LONGUEUR`, `src/v11/config.js`). Récap : « Conseil (longueur à confirmer) », véhicule « … · longueur à confirmer ». Sans devis chiffré, le bloc « Total » et « Voir le détail de ma configuration » sont masqués ; la ligne « Situation » n'apparaît que si elle est renseignée.
 - Véhicule hors liste : champs avec la classe Webflow `cfg-champ` (dessin des coordonnées), une colonne sur téléphone, libellés reliés, clavier numérique pour l'année ; la barre est masquée tant que le formulaire est ouvert.
 - « Mon devis » : sans visuel sur l'option « Montage atelier » du CMS, la ligne « Kapam monte à l'atelier » reçoit `IMAGE_MONTAGE` (clé Phosphor « wrench », licence MIT).
+- Drawer « Mon devis » sur téléphone : `webflow/devis-mobile.js`, styles seulement, chargé par le script enregistré Webflow KapamDevisMobile (en-tête du site, épinglé sur un commit). Textes en px (la racine du site passe à 10,5 px sous 768 px), cibles de 44 px, sous-total et bouton d'envoi collés en bas, vignette de secours pour une ligne sans visuel. `site.js` n'est pas modifié.
 
 ## Contrat avec les pages boutique « Kits d'aménagement » (/boutique/kits-amenagement) et « Accessoires » (/boutique/accessoires)
 
