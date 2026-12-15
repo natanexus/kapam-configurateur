@@ -6,3 +6,29 @@
   /* Page figée pendant que la modale est ouverte. */
   html.devis-ouverte { overflow: hidden; }
 </style>
+
+<!-- « Mon devis » : bouton de la nav (#btn-nav-devis-number) et drawer #devis-recap (composant FOOTER). -->
+<style>
+  /* Un seul des deux boutons de la nav : « Mon devis (n) » dès que le devis a une ligne, sinon « Demander un devis ». */
+  html:not(.devis-rempli) #btn-nav-devis-number { display: none !important; }
+  html.devis-rempli #demande-devis-nav { display: none !important; }
+  /* hidden gagne sur les display des classes ; le gabarit de ligne ne s'affiche jamais. */
+  #devis-recap [hidden], #devis-recap [data-gabarits] { display: none !important; }
+  /* Pas de trait au-dessus de la première ligne ; « − » inactif à la quantité 1. */
+  #devis-recap [data-ligne].est-premiere { border-top: 0; padding-top: 0; }
+  #devis-recap [data-action="moins"][aria-disabled="true"] { opacity: 0.35; pointer-events: none; }
+  html.devis-recap-ouvert { overflow: hidden; }
+</style>
+<script>
+  /* Avant le premier affichage, pour que les boutons de la nav ne clignotent pas. Le script du site prend ensuite le relais. */
+  (function () {
+    try {
+      var duree = 30 * 864e5, t = Date.now()
+      var c = JSON.parse(localStorage.getItem('kapam.config.v1') || 'null')
+      var d = JSON.parse(localStorage.getItem('kapam.devis.v1') || 'null')
+      if ((c && c.etat && c.etat.resume && t - c.maj < duree) || (d && d.elements && d.elements.length && t - d.maj < duree)) {
+        document.documentElement.classList.add('devis-rempli')
+      }
+    } catch (e) { /* stockage indisponible */ }
+  })()
+</script>

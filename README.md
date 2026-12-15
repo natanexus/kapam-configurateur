@@ -8,6 +8,10 @@ npm test        # règles + non-régression contre le prototype
 npm run build   # dist/main.js, servi par jsDelivr (tag de version, jamais @main)
 ```
 
+## Branches (15/12/2026)
+
+Une seule branche de travail : `main`. La branche `v11` (configurateur v11, « Mon devis », fiche kit) y a été fusionnée le 15/12/2026 ; elle reste en place mais ne sert plus. Tous les scripts du site (`configurateur.js`, `site.js`, `boutique.js`, `recherche.js`) se construisent depuis `main` et s'épinglent sur un commit de `main`.
+
 ## Structure
 
 | Fichier | Rôle |

@@ -39,7 +39,7 @@ export function ligneTarif(f) {
 }
 
 /** Texte du bouton des cartes du hub, par slug de formule. Un attribut data-bouton-carte (champ CMS) sur l'item le remplace. */
-export const BOUTONS_CARTE = { 'cle-en-main': 'Démarrer mon projet', atelier: 'Réserver un créneau', 'kit-diy': 'Configurer mon kit' }
+export const BOUTONS_CARTE = { 'cle-en-main': 'Démarrer mon projet', atelier: 'Demander un devis', 'kit-diy': 'Configurer mon kit' }
 
 /* ------------------------------------------------------- lecture du CMS --- */
 

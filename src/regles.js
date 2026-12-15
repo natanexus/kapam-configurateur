@@ -88,6 +88,14 @@ const pourVehicule = (x, v) => (!x.marque || v?.marque === x.marque)
 export const versionsChoix = (o, e, c) => o.variantes
   .filter((x) => x.type === 'choix' && num(x.prixTtc) && pourVehicule(x, vehicule(e, c)))
 
+/** Tablettes : deux versions « Sans / Avec charnière escamotable », la version avec charnière est comprise d'office
+ *  et peut être retirée (prototype v11, retour de Thomas du 24/11). null = pas de version imposée par défaut. */
+export function versionComprise(choix) {
+  if (choix.length !== 2) return null
+  const avec = choix.find((x) => /^avec\s/i.test(x.nom) && /charni[eè]re/i.test(x.nom))
+  return avec && choix.some((x) => /^sans\s/i.test(x.nom)) ? avec : null
+}
+
 /** Versions « cases cumulables » proposables sur ce véhicule (avec un prix). */
 export const versionsCases = (o, e, c) => o.variantes
   .filter((x) => x.type === 'cases' && num(x.prixTtc) && pourVehicule(x, vehicule(e, c)))
@@ -114,7 +122,8 @@ export function prixOption(o, e, c) {
   if (choix.length) {
     const prixDe = (x) => (best && num(x.prixBest) ? x.prixBest : x.prixTtc)
     const sel = choix.find((x) => x.slug === e.versions?.[o.slug])
-    return sel ? prixDe(sel) : Math.min(...choix.map(prixDe))
+    const comprise = sel || !c.versionComprise ? null : versionComprise(choix)   // v11, option pas encore ajoutée : prix de la version prise d'office
+    return sel ? prixDe(sel) : comprise ? prixDe(comprise) : Math.min(...choix.map(prixDe))
   }
   if (best && long && num(o.prixBestL2)) return o.prixBestL2
   if (best && num(o.prixBest)) return o.prixBest
@@ -127,20 +136,22 @@ export function affichagePrix(o, e, c) {
   const p = prixOption(o, e, c)
   if (p === 0) return { prefixe: 'inclus', montant: 0 }
   const casesVides = o.variantes.some((x) => x.type === 'cases') && !(e.cases?.[o.slug] ?? []).length
-  const choixVide = versionsChoix(o, e, c).length > 0 && !e.versions?.[o.slug]
+  const choixVide = versionsChoix(o, e, c).length > 0 && !e.versions?.[o.slug] && !(c.versionComprise && versionComprise(versionsChoix(o, e, c)))
   return { prefixe: casesVides || choixVide ? 'à partir de' : '+', montant: p }
 }
 
 /* ------------------------------------------------------ disponibilité --- */
 
 /**
- * { etat: 'ok' | 'masque' | 'bloque' | 'inclus', raison?, motif?, refs? }
+ * { etat: 'ok' | 'masque' | 'bloque' | 'inclus' | 'offerte', raison?, motif?, refs? }
  * Tout vient des champs du CMS : aucune compatibilité écrite en dur ici.
  */
 export function disponibilite(o, e, c) {
   if (o.statut === 'retire' || o.statut === 'a-creer') return { etat: 'masque', raison: 'statut' }
   if (!aUnPrix(o)) return { etat: 'masque', raison: 'prix' }
   if (o.kits.length && e.kit && !o.kits.includes(e.kit)) return { etat: 'masque', raison: 'kit' }
+  // Offerte avec le kit (champ CMS) : toujours cochée, sans prix, dès qu'un kit qui l'accepte est choisi.
+  if (o.offerte) return e.kit ? { etat: 'offerte', raison: 'offerte', motif: 'Offerte avec le kit.' } : { etat: 'masque', raison: 'kit' }
 
   const v = vehicule(e, c)
   const noms = (slugs, index) => slugs.map((s) => index.get(s)?.nom ?? s).join(' ou ')
@@ -208,6 +219,14 @@ export function palierMontage(base, c) {
 
 const supplement = (liste, slug) => liste.find((g) => g.slug === slug)?.prix
 export const gammesProposees = (liste) => liste.filter((g) => num(g.prix))
+const NUANCES = [['stratifie', 'stratifie', GAMMES_STRATIFIE], ['stratifie2', 'stratifie', GAMMES_STRATIFIE], ['literie', 'literie', HOUSSES]]
+/** Gammes d'un nuancier : celles du fichier des nuanciers (c.nuanciers, v11) si elles sont chargées, sinon celles de config.js. */
+export const gammesDe = (c, cle) => { const n = NUANCES.find((x) => x[0] === cle); return n ? c?.nuanciers?.[n[1]]?.gammes ?? n[2] : [] }
+/** Décor choisi (attributs.<cle>_decor), s'il appartient bien à la gamme choisie. */
+export const decorChoisi = (e, c, cle) => {
+  const n = NUANCES.find((x) => x[0] === cle), id = e.attributs?.[cle + '_decor']
+  return (n && id && c?.nuanciers?.[n[1]]?.decors.find((d) => d.id === id && d.gamme === e.attributs[cle])) || null
+}
 
 /**
  * Lignes du récapitulatif. Chaque ligne : { type, montant, ... } ; le libellé est construit par la vue.
@@ -219,7 +238,11 @@ export function devis(e, c) {
   if (k && f) {
     const pk = prixKit(e, c)
     lignes.push({ type: 'kit', kit: k.slug, nomKit: nomKit(k, e, c), finition: f.slug, nomFinition: f.nom,
-      longueur: longueur(e, c)?.etiquette ?? null, montant: pk.prix, aCompleter: pk.aCompleter })
+      longueur: gabarit(e, c) === 'sans-objet' ? null : longueur(e, c)?.etiquette ?? null, montant: pk.prix, aCompleter: pk.aCompleter })
+  }
+  // Options offertes avec le kit : juste sous le kit, à 0 €.
+  if (k) for (const o of c.options) {
+    if (o.offerte && e.options[o.slug] && disponibilite(o, e, c).etat === 'offerte') lignes.push({ type: 'option', option: o.slug, nom: o.nom, versions: [], montant: 0, offerte: true })
   }
   let indexMontage = -1
   if (e.montage === 'atelier' && optMontage(c)) { indexMontage = lignes.length; lignes.push(null) }
@@ -229,7 +252,7 @@ export function devis(e, c) {
   for (const o of c.options) {
     if (o.section === SECTION_SERVICES || o.slug === SLUG_MONTAGE || o.slug === SLUG_VASP) continue
     if (!e.options[o.slug]) continue
-    if (['bloque', 'masque', 'inclus'].includes(disponibilite(o, e, c).etat)) continue
+    if (['bloque', 'masque', 'inclus', 'offerte'].includes(disponibilite(o, e, c).etat)) continue
     const choisies = versionsCases(o, e, c).filter((x) => (e.cases?.[o.slug] ?? []).includes(x.slug))
     const version = versionsChoix(o, e, c).find((x) => x.slug === e.versions?.[o.slug])
     lignes.push({ type: 'option', option: o.slug, nom: o.nom,
@@ -238,9 +261,9 @@ export function devis(e, c) {
   }
 
   const a = e.attributs ?? {}
-  for (const [cle, liste, type] of [['stratifie', GAMMES_STRATIFIE, 'stratifie'], ['stratifie2', GAMMES_STRATIFIE, 'stratifie2'], ['literie', HOUSSES, 'literie']]) {
-    const prix = supplement(liste, a[cle])
-    if (num(prix) && prix > 0) lignes.push({ type, valeur: a[cle], nom: liste.find((g) => g.slug === a[cle]).nom, montant: prix })
+  for (const [cle] of NUANCES) {
+    const liste = gammesDe(c, cle), prix = supplement(liste, a[cle])
+    if (num(prix) && prix > 0) lignes.push({ type: cle, valeur: a[cle], nom: liste.find((g) => g.slug === a[cle]).nom, decor: decorChoisi(e, c, cle)?.nom ?? null, montant: prix })
   }
 
   if (indexMontage >= 0) {
@@ -267,17 +290,26 @@ export const estimation = (mode, e, c) => devis({ ...e, montage: mode, vasp: mod
 export function nettoyer(e0, c) {
   const e = structuredClone(e0)
   e.attributs ??= {}
+  // Un kit que le véhicule n'accepte pas (lien partagé, état ancien) ne reste pas au devis.
+  const kv = vehicule(e, c)?.kits
+  if (e.kit && kv?.length && !kv.includes(e.kit)) { e.kit = null; e.finition = null }
   if (e.kit && e.finition && vehicule(e, c) && !prixKit(e, c).dispo) e.finition = null
   if (e.finition !== 'best') { e.attributs.stratifie = ''; e.attributs.stratifie2 = '' }
   if (!e.options[SLUG_BICOLORE]) e.attributs.stratifie2 = ''
-  for (const [cle, liste] of [['stratifie', GAMMES_STRATIFIE], ['stratifie2', GAMMES_STRATIFIE], ['literie', HOUSSES]]) {
-    if (e.attributs[cle] && !num(supplement(liste, e.attributs[cle]))) e.attributs[cle] = ''
+  // Tant que le fichier des nuanciers est en cours de chargement (v11), on ne juge pas les gammes enregistrées.
+  if (!c.nuanciersEnAttente) for (const [cle] of NUANCES) {
+    if (e.attributs[cle] && !num(supplement(gammesDe(c, cle), e.attributs[cle]))) e.attributs[cle] = ''
+    if (e.attributs[cle + '_decor'] && c.nuanciers && !decorChoisi(e, c, cle)) e.attributs[cle + '_decor'] = ''
   }
+  for (const [cle] of NUANCES) if (!e.attributs[cle] && e.attributs[cle + '_decor']) e.attributs[cle + '_decor'] = ''
   if (e.montage !== 'atelier') e.vasp = false
 
   let change
   do {
     change = false
+    for (const o of c.options) {
+      if (o.offerte && !e.options[o.slug] && disponibilite(o, e, c).etat === 'offerte') { e.options[o.slug] = true; change = true }
+    }
     for (const slug of Object.keys(e.options)) {
       const o = c.par.options.get(slug)
       if (!o || ['bloque', 'masque'].includes(disponibilite(o, e, c).etat)) {
