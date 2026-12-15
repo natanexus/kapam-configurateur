@@ -1,4 +1,5 @@
 import { base3d, texteNuanciers } from './nuanciers.js'
+import { grilleKit } from '../regles.js'
 
 /* Scène 3D de la v11 : branche le module de Thomas (3d/kapam-3d.js, repris tel quel du prototype) sur la page Webflow.
  *
@@ -11,6 +12,8 @@ import { base3d, texteNuanciers } from './nuanciers.js'
  */
 
 const ID_BICOLORE = '3e370bd669cd81ca97bee98459905ce5'   // id en dur dans kapam-3d.js
+/** Option renommée dans le CMS → nom sous lequel les fichiers 3D la connaissent (15/12 : « Façade de banquette côté porte gauche »). */
+const NOMS_3D = { 'porte-acces-laterale-gauche': 'Porte accès latérale gauche' }
 const SLUG_BICOLORE = 'mobilier-bicolore'
 
 const sansAccents = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -58,7 +61,19 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
   const BASE = base ?? base3d(win)
 
   let etat = app.etat(), lance = false, page = null, avant = null
-  const optionParNom = new Map(cat.options.map((o) => [sansAccents(o.nom), o]))
+  // Les fichiers 3D relient leurs pièces aux options par le nom du catalogue. Quand le CMS renomme une option,
+  // son ancien nom reste un repère de la 3D : NOMS_3D le garde, sinon la pièce ne s'affiche plus.
+  const nomsDe = (o) => [o.nom, NOMS_3D[o.slug]].filter(Boolean)
+  const optionParNom = new Map(cat.options.flatMap((o) => nomsDe(o).map((n) => [sansAccents(n), o])))
+
+  /** Modèle 3D de la ligne de grille du devis (champ CMS « Modèle 3D », 14/12), sans le suffixe Triply que la 3D ajoute elle-même.
+   *  null si le champ n'est pas exposé dans la page : la 3D garde alors sa règle kit + longueur. */
+  function modeleCms() {
+    if (!etat.kit) return null
+    const l = (grilleKit(etat, cat) ?? []).find((x) => x.kit === etat.kit && x.finition === etat.finition)
+    const m = l?.modele ? String(l.modele).trim().toLowerCase().replace(/_triply$/, '') : ''
+    return m || null
+  }
 
   /* ----- État et catalogue au format du prototype ----- */
   function etatProto() {
@@ -71,10 +86,10 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
     for (const cle of ['stratifie_decor', 'stratifie2_decor', 'literie_decor', 'sol_decor', 'paroi_decor']) {
       if (etat.attributs?.[cle]) attributs[cle] = etat.attributs[cle]
     }
-    return { kit: majuscule(etat.kit), finition: majuscule(etat.finition), vehiculeId: etat.vehicule, longueur: etat.longueur, options, attributs, montage: etat.montage, sansKit: !etat.kit }
+    return { kit: majuscule(etat.kit), finition: majuscule(etat.finition), vehiculeId: etat.vehicule, longueur: etat.longueur, options, attributs, montage: etat.montage, sansKit: !etat.kit, modele: modeleCms() }
   }
   const C = {
-    options: cat.options.map((o) => ({ id: idDe(o.slug), nom: o.nom })),
+    options: cat.options.flatMap((o) => nomsDe(o).map((nom) => ({ id: idDe(o.slug), nom }))),
     vehicules: cat.vehicules.map((v) => ({ id: v.slug, modele: v.modele, longueurs: (v.longueurs ?? []).map((l) => ({ etiquette: l.slug, gabarit: l.gabarit })) })),
   }
   /** « La 3D montre ce qui est dans le devis » : sol, parois et vitres d'après les options de préparation. */

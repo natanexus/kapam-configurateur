@@ -84,7 +84,7 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
 
   it('2.1 : kit et finition ouvrent les rubriques, options, packs, total', () => {
     jusquA21()
-    expect($('[data-onglet="accessoires"]').classList.contains('bloque')).toBe(true)
+    expect($('[data-onglet="accessoires"]').classList.contains('bloque')).toBe(false)   // kit et finition d'office (14/12)
     $('[data-liste="kits"] [data-kit]').click()
     finitionLibre().click()
     expect(app.etat().montage).toBe('soi-meme')
@@ -604,19 +604,10 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     } finally { cat.nuanciers = undefined }
   })
 
-  it('exemples, comparatif des kits et suggestions', () => {
+  it('exemples en attente (14/12) ; comparatif des kits et suggestions', () => {
     jusquA21()
-    const cartes = $$('[data-liste="exemples"] [data-exemple]')
-    expect(cartes.length).toBe(3)
-    expect(app.etat().kit ?? null).toBe(null)                      // l'aperçu ne touche pas à la configuration
-    cartes[0].click()
-    const e = app.etat()
-    expect(e.kit).toBeTruthy()
-    expect(e.finition).toBeTruthy()
-    expect($('[data-zone="toast"]').classList.contains('ouvert')).toBe(true)
-    expect(visible($('[data-toast="action"]'))).toBe(true)
-    $('[data-toast="action"]').click()                             // Annuler
-    expect(app.etat().kit ?? null).toBe(null)
+    expect($$('[data-liste="exemples"] [data-exemple]').length).toBe(CONFIG.EXEMPLES_ACTIFS ? 3 : 0)
+    if (!CONFIG.EXEMPLES_ACTIFS) expect(visible($('[data-liste="exemples"]').parentElement)).toBe(false)
 
     kitEtFinition()
     const lien = $('[data-action="comparer-kits"]')
@@ -785,35 +776,61 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     }
   })
 
-  it('barre du bas : kit choisi sans finition, « dès » le prix de départ du kit, jamais « 0 € »', () => {
+  it('barre du bas : à l\u2019arrivée sur l\u2019étape Kit, le prix du kit choisi d\u2019office, jamais « 0 € » ni tiret', () => {
     jusquA21()
     const total = () => $('[data-barre="total"]').textContent
-    expect(total()).toBe('—')
-    const carte = $('[data-liste="kits"] [data-kit]'); carte.click()
     const e = app.etat()
-    expect(e.finition).toBeFalsy()
-    const mini = R.prixKitMini(e, cat, e.kit)
-    expect(total()).toBe(R.num(mini) ? `dès ${euros(mini)}` : 'prix à compléter')
+    expect(e.kit).toBeTruthy()
+    expect(e.finition).toBeTruthy()
+    expect(total()).not.toBe('—')
     expect(total()).not.toMatch(/^0\s?€/)
-    expect($('[data-action="detail"]').classList.contains('masque')).toBe(true)
-    finitionLibre().click()
     expect(total()).not.toMatch(/^dès/)
+    finitionLibre().click()
     expect(total()).not.toMatch(/^0\s?€/)
   })
 
-  it('exemple chargé : sa carte reste marquée jusqu’au premier changement ; la loupe ouvre la recherche', () => {
+  it('la loupe ouvre la recherche', () => {
     jusquA21()
-    const carte = () => $('[data-liste="exemples"] [data-exemple]')
-    const id = carte().dataset.exemple
-    carte().click()
-    const marquee = () => $$('[data-liste="exemples"] [data-exemple]').filter((c) => c.classList.contains('selectionne')).map((c) => c.dataset.exemple)
-    expect(marquee()).toEqual([id])
-    expect(carte().getAttribute('aria-pressed')).toBe('true')
-    const e = app.etat(), o = cat.options.find((x) => !e.options[x.slug] && R.disponibilite(x, e, cat).etat === 'ok' && !x.offerte)
-    app.basculerOption(o.slug)
-    expect(marquee()).toEqual([])
     const nav = $('[data-recherche]').closest('.cfg_nav')
     if (nav && $('[data-action="recherche"]')) { clic('[data-action="recherche"]'); expect(nav.classList.contains('cherche')).toBe(true) }
+  })
+
+  it('étape Kit : Travel et Soft d\u2019office (point Willy × Thomas du 14/12), Combi sur un Combi, finition remplacée si le kit ne l\u2019a pas', () => {
+    jusquA21()
+    const e = app.etat(), x = cat.par.vehicules.get(e.vehicule)
+    expect(e.kit).toBe(x.kits.includes('travel') ? 'travel' : x.kits[0])
+    if (R.prixKit(e, cat, e.kit, 'soft').dispo) expect(e.finition).toBe('soft')
+    expect(R.kit(e, cat)).toBeTruthy()
+    // un Combi : le kit Combi d'office
+    const combi = cat.vehicules.find((v) => v.kits.length === 1 && v.kits[0] === 'combi' && v.statut !== 'retire' && v.statut !== 'a-creer')
+    if (combi) {
+      const l = (combi.longueurs ?? [])[0]
+      app.remplacer({ ...R.etatVide(), v: 11, etape: 2, marque: combi.marque, vehicule: combi.slug, longueur: l?.slug ?? null, ui: { groupe: 'kit' }, packs: {} })
+      if (R.longueur(app.etat(), cat)) expect(app.etat().kit).toBe('combi')
+    }
+  })
+
+  it('packs : une option déplacée dans une autre zone par le CMS sort du pack de son ancienne zone', () => {
+    const p = CONFIG.PACKS.find((x) => x.id === 'rangements')
+    jusquA21()
+    const e0 = app.etat()
+    const membres = p.noms.map((n) => cat.options.find((o) => o.slug === n)).filter((o) => o && R.disponibilite(o, e0, cat).etat === 'ok')
+    expect(membres.length).toBeGreaterThan(1)
+    const deplacee = membres[0], avant = { onglet: deplacee.onglet, zone: deplacee.zone }
+    deplacee.onglet = 'Accessoires du kit'; deplacee.zone = 'Colonne'
+    try {
+      document.body.innerHTML = PAGE
+      app = creerApp({ document, catalogue: cat, etat: { ...R.etatVide(), v: 11 } })
+      app.rendre()
+      jusquA21()
+      const bouton = $(`[data-action="basculer-pack"][data-pack="${p.id}"]`)
+      expect(bouton).toBeTruthy()
+      bouton.click()
+      const e = app.etat()
+      expect(e.packs[p.id]).toBe(true)
+      expect(e.options[deplacee.slug]).toBeFalsy()
+      for (const o of membres.slice(1)) expect(e.options[o.slug]).toBe(true)
+    } finally { Object.assign(deplacee, avant) }
   })
 
   it('visuel du kit : masqué sans capture 3D à jour, montré avec la capture de cette configuration', async () => {

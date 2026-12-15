@@ -1525,6 +1525,8 @@ function modeleVoulu(){
   if(v && e.longueur){ var l = v.longueurs.filter(function(x){ return x.etiquette === e.longueur; })[0]; lg = l ? l.gabarit : null; }
   // finition Triply : modèles refaits par Clément sans joints, angles à 45° (fichiers du 18/11/2026)
   var suf = e.finition === "Triply" ? "_triply" : "";
+  // modèle donné par la grille du CMS (champ « Modèle 3D », 14/12) : un agencement réellement vendu, ex. le Travel simple colonne en travel_l1
+  if(e.modele){ var m = String(e.modele).toLowerCase(); if(m === "combi") m = (v && /T3/i.test(v.modele) ? "t3" : "t2"); return m + suf; }
   if(kit === "Combi") return (v && /T3/i.test(v.modele) ? "t3" : "t2") + suf;
   return kit.toLowerCase() + (lg === "long" ? "_l2" : "_l1") + suf;
 }

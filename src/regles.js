@@ -59,7 +59,7 @@ export function nomKit(k, e, c) {
 export function grilleKit(e, c) {
   const v = vehicule(e, c), g = gabarit(e, c)
   if (!v?.groupe) return null
-  const lignes = c.grille.filter((x) => x.groupe === v.groupe && x.statut !== 'retire'
+  const lignes = c.grille.filter((x) => x.groupe === v.groupe && x.statut !== 'retire' && x.statut !== 'a-creer'
     && (x.gabarit === 'toutes' || (g && x.gabarit === g)))
   return lignes.length ? lignes : null
 }

@@ -13,7 +13,7 @@ import { coder } from './partage.js'
 import {
   ETAPES, GROUPES, SOUS_SECTIONS, SOUS_AUTRES, ONGLET_ID, ONGLET_DE_SECTION, CHOIX_EXCLUSIFS, PACKS,
   FORMULES, ATOUTS_ATELIER, REASSURANCE, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
-  EXEMPLES, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE, RECOMMANDES, COMPOSITION_KIT, INCLUS_COMMUN } from './config.js'
+  EXEMPLES, EXEMPLES_ACTIFS, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE, RECOMMANDES, COMPOSITION_KIT, INCLUS_COMMUN } from './config.js'
 import { LEXIQUE, poserLexique } from './lexique.js'
 import { imprimerRecap } from './impression.js'
 import { idDe as id3d } from './scene3d.js'
@@ -173,7 +173,9 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   /* ---------------------------------------------------------------- packs --- */
 
   function slotsPack(p) {
-    const ok = (o) => o && dispo(o).etat === 'ok'
+    // Une option ne compte dans un pack que si sa zone (champs CMS « Onglet » / « Zone ») est celle du pack :
+    // une option déplacée dans le CMS sort du pack, sans retoucher PACKS.
+    const ok = (o) => o && dispo(o).etat === 'ok' && (!p.sous || placeDe(o).s === p.sous)
     return p.noms.map((n) => {
       if (n.startsWith('#')) {
         const g = CHOIX_EXCLUSIFS.find((x) => x.id === n.slice(1))
@@ -198,7 +200,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     else {
       // Un emplacement après l'autre : une exclusion est réévaluée après chaque ajout.
       for (const n of p.noms) {
-        const x = slotsPack({ noms: [n] })[0]
+        const x = slotsPack({ noms: [n], sous: p.sous })[0]
         if (x && !x.items.some((o) => etat.options[o.slug])) cocher(x.defaut.slug)
       }
       etat.packs[id] = true
@@ -567,7 +569,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     const kitsVehicule = x.kits.map((s) => cat.par.kits.get(s)).filter((kk) => kk && kk.statut !== 'retire')
     if (exempleChoisi && exempleChoisi.sig == null) exempleChoisi.sig = sigExemple()      // premier rendu après le chargement : état nettoyé
     else if (exempleChoisi && exempleChoisi.sig !== sigExemple()) exempleChoisi = null
-    remplir(liste('exemples', gKit), EXEMPLES.map((ex) => {
+    remplir(liste('exemples', gKit), (EXEMPLES_ACTIFS ? EXEMPLES : []).map((ex) => {
       const c = gab('exemple'), a = apercuExemple(ex, x)
       if (!a.kit) return null
       c.dataset.exemple = ex.id; c.title = ex.sous
@@ -1155,6 +1157,23 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     toast(`Équipements « ${choix.titre} » ajoutés.`, () => { etat = avant; rendre() })
   }
 
+  /* ------------------------------------------------------ choix d'office --- */
+
+  /** Kit et finition d'office à l'étape Kit : Travel (sinon le premier kit chiffré du véhicule), en Soft (sinon la première finition chiffrée).
+   *  La 3D montre ainsi un kit dès l'arrivée, et ce kit est dans le devis. Une finition qui n'existe pas pour le kit choisi est remplacée. */
+  function poserParDefaut() {
+    const x = v(); if (!x || !R.longueur(etat, cat)) return
+    const chiffre = (kit, f) => !!f && cat.par.finitions.has(f) && R.prixKit(etat, cat, kit, f).dispo
+    const finitionDe = (kit) => ['soft', 'best', 'triply'].find((f) => chiffre(kit, f)) ?? null
+    if (!etat.kit) {
+      const kits = x.kits.filter((s) => { const kk = cat.par.kits.get(s); return kk && kk.statut !== 'retire' && finitionDe(s) })
+      const kit = kits.includes('travel') ? 'travel' : kits[0]
+      if (!kit) return
+      etat.kit = kit; etat.options = {}; etat.versions = {}; etat.cases = {}; etat.packs = {}
+    }
+    if (!chiffre(etat.kit, etat.finition)) etat.finition = finitionDe(etat.kit)
+  }
+
   /* ------------------------------------------ exemples et comparatif des kits --- */
 
   const optionParNom = (n) => cat.options.find((o) => cle(o) === n) ?? null
@@ -1325,6 +1344,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (etat.etape === 1 && !etat.marque && !etat.demande) etat.etape = 0
     if (etat.etape === 2 && !(v() && R.longueur(etat, cat))) etat.etape = etat.marque ? 1 : 0
     if (etat.etape === 3 && !etat.demande && !(pret() && etat.montage)) etat.etape = v() && R.longueur(etat, cat) ? 2 : etat.marque ? 1 : 0
+    if (etat.etape === 2 && !etat.demande) poserParDefaut()          // Travel et Soft d'office à l'étape Kit (point Willy × Thomas du 14/12)
     if (pret() && !etat.montage) etat.montage = 'soi-meme'          // « En kit » d'office (réunion du 05/11)
     etat = R.nettoyer(etat, cat)
     const d = R.devis(etat, cat)

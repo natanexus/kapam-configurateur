@@ -79,6 +79,9 @@ export const PACKS = [
   { id: 'eau', titre: 'Eau', sous: 'a:eau', accroche: "L'évier, son robinet et la réserve d'eau.", noms: ['evier-bol-rond-bonde', 'robinet-contacteur-12v', 'water-pack-cuisine-20l'] },
 ]
 
+/** Exemples affichés à l'étape Kit. Mis en attente au point Willy × Thomas du 14/12 : Kapam doit fournir 3 configurations types. */
+export const EXEMPLES_ACTIFS = false
+
 /** Exemples de configuration (proposés dans le prototype le 24/11, à valider par Willy). Kits par ordre de préférence. */
 export const EXEMPLES = [
   { id: 'weekend', titre: 'Week-end', sous: "L'essentiel pour partir", kits: ['travel', 'mado', 'madel', 'combi'], finition: 'soft',
