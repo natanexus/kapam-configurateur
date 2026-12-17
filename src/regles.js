@@ -46,7 +46,12 @@ export const gabarit = (e, c) => longueur(e, c)?.gabarit ?? null
 export const kit = (e, c) => c.par.kits.get(e.kit) ?? null
 export const finition = (e, c) => c.par.finitions.get(e.finition) ?? null
 export const optMontage = (c) => c.par.options.get(SLUG_MONTAGE) ?? null
-export const optVasp = (c) => c.par.options.get(SLUG_VASP) ?? null
+/** Option VASP, ou null si le CMS ne la connaît pas ou, quand l'état est donné, si elle n'est pas proposée pour le kit choisi
+ *  (même règle que les autres options : « kits compatibles » vide = tous les kits). */
+export const optVasp = (c, e = null) => {
+  const w = c.par.options.get(SLUG_VASP) ?? null
+  return w && e?.kit && w.kits.length && !w.kits.includes(e.kit) ? null : w
+}
 
 /** Nom affiché du kit, avec le suffixe du groupe de prix (« Kit Travel universel »). */
 export function nomKit(k, e, c) {
@@ -322,7 +327,7 @@ export function devis(e, c) {
   }
   let indexMontage = -1
   if (e.montage === 'atelier' && optMontage(c)) { indexMontage = lignes.length; lignes.push(null) }
-  const w = optVasp(c)
+  const w = optVasp(c, e)
   if (e.vasp && w) lignes.push({ type: 'vasp', option: w.slug, nom: w.nom, montant: w.prixTtc })
 
   for (const o of c.options) {
@@ -389,7 +394,7 @@ export function nettoyer(e0, c) {
       if (d) { e.attributs[cle] = d.gamme; e.attributs[cle + '_decor'] = d.id }
     }
   }
-  if (e.montage !== 'atelier') e.vasp = false
+  if (e.montage !== 'atelier' || (optVasp(c) && !optVasp(c, e))) e.vasp = false
 
   let change
   do {

@@ -304,7 +304,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     montrer($('[data-bloc="montage"]', racine), pret)
     if (pret) {
       const kitSeul = R.estimation('soi-meme', etat, cat), cle = R.estimation('atelier', etat, cat)
-      const w = R.optVasp(cat)
+      const w = R.optVasp(cat, etat)
       const vasp = etat.vasp && w ? w.prixTtc : 0
       texte(racine, 'total-soi-meme', eurosOu(kitSeul.total))
       texte(racine, 'total-atelier', eurosOu(cle.total - vasp))

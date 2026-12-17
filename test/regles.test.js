@@ -62,6 +62,20 @@ describe('cas validés dans les règles Notion', () => {
     const avecEber = etat({ vehicule: trafic3, options: { '3e370bd669cd81a4b819effeecda7fdb': true } })
     expect(R.disponibilite(autoterm, avecEber, cat)).toMatchObject({ etat: 'bloque', raison: 'incompatible' })
   })
+  it('VASP : proposée selon les kits compatibles du CMS (vide = tous), retirée du devis quand le kit change', () => {
+    const w = cat.par.options.get('homologation-vasp')
+    const avec = (kits) => ({ ...cat, par: { ...cat.par, options: new Map(cat.par.options).set(w.slug, { ...w, kits }) } })
+    const base = { vehicule: trafic3, longueur: `${trafic3}-l0`, finition: 'soft', montage: 'atelier', vasp: true }
+    expect(R.optVasp(cat, etat({ ...base, kit: 'madel' }))).toBe(w)             // kits vides : tous les kits
+    const c = avec(['travel', 'mado'])
+    expect(R.optVasp(c, etat({ ...base, kit: 'travel' }))?.slug).toBe(w.slug)
+    expect(R.optVasp(c, etat({ ...base, kit: 'madel' }))).toBeNull()
+    expect(R.optVasp(c)?.slug).toBe(w.slug)                                      // sans état : l'option elle-même
+    expect(R.devis(etat({ ...base, kit: 'travel' }), c).lignes.some((l) => l?.type === 'vasp')).toBe(true)
+    expect(R.devis(etat({ ...base, kit: 'madel' }), c).lignes.some((l) => l?.type === 'vasp')).toBe(false)
+    expect(R.nettoyer(etat({ ...base, kit: 'travel' }), c).vasp).toBe(true)
+    expect(R.nettoyer(etat({ ...base, kit: 'madel' }), c).vasp).toBe(false)
+  })
   it('chauffage : prix VW T5-T6 par plateforme', () => {
     const eber = cat.par.options.get('3e370bd669cd81a4b819effeecda7fdb')
     expect(R.prixOption(eber, etat({ vehicule: t5 }), cat)).toBe(2100)

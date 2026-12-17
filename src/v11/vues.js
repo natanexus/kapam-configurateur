@@ -837,7 +837,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     })
     const detail = detailPose(lm)
     if (detail) out.splice(FORMULES.findIndex((fo) => fo.id === 'atelier') + 1, 0, detail)
-    const w = R.optVasp(cat)
+    const w = R.optVasp(cat, etat)
     if (etat.montage === 'atelier' && w) {
       const c = ligneOption(w, { etat: 'ok' })
       delete c.dataset.option; delete c.dataset.nom; c.dataset.vasp = ''
