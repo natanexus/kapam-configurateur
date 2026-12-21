@@ -114,7 +114,9 @@ export function creerDevis({ document: doc, racine, formules, catalogue, configu
     items.forEach((t, i) => {
       const li = gabarit('ligne'); if (!li) return
       li.removeAttribute('data-gabarit')
-      texte(li, 'titre', t); if (numerote) texte(li, 'numero', `${i + 1}.`)
+      texte(li, 'titre', t)
+      // Listes non numérotées (inclus, exclus) : un tiret, comme sur les pages formules (le gabarit porte « 1. » en dur).
+      texte(li, 'numero', numerote ? `${i + 1}.` : '–')
       conteneur.appendChild(li)
     })
   }
