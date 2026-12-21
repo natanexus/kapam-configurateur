@@ -131,7 +131,7 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
       if (!v) throw new Error(`véhicule introuvable : ${nom}`)
       const memo = session.lire(CLE_LONGUEUR)
       const longueur = longueurDuNom(v, nom) ?? (memo?.vehicule === v.slug ? memo.longueur : null)
-        ?? liste.elements().map((x) => x.choix?.vehicule === v.slug ? x.choix.longueur : null).find(Boolean) ?? null
+        ?? liste.elements().map((x) => (x.choix?.vehicule === v.slug ? x.choix.longueur : null) ?? longueurDuNom(v, x.detail ?? '', false)).find(Boolean) ?? null
       liste.remplacer(appliquerVehicule(liste.elements(), c, v, longueur))
       memoriserVehicule(session, v, c, longueur)
       liste.retenir({ nom })

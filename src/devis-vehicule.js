@@ -25,7 +25,7 @@ export { analyser, attendVehicule }
 let promesse = null
 /** Pages de secours tant que /donnees-catalogue n'est pas publiée : le configurateur (prix des kits) et une fiche produit
  *  (prix des options par véhicule). */
-const SECOURS = ['/configurateur', '/config-options/aerateurs-de-fenetres']
+const SECOURS = ['/config-options/aerateurs-de-fenetres', '/configurateur']
 
 /** Catalogue brut de plusieurs documents : chaque collection est prise dans le premier document qui la porte. */
 function fusionner(docs) {
@@ -68,9 +68,9 @@ export function vehiculeDuNom(c, nom) {
 }
 
 /** Longueur indiquée dans un nom (« … L1H1 », « … Long ») pour ce véhicule, sinon null. */
-export function longueurDuNom(v, nom) {
-  const n = ' ' + normer(nom) + ' '
-  return v.longueurs.find((l) => n.includes(' ' + normer(l.etiquette) + ' '))?.slug ?? (v.longueurs.length === 1 ? v.longueurs[0].slug : null)
+export function longueurDuNom(v, nom, uniqueParDefaut = true) {
+  const n = ' ' + normer(nom).replace(/[·,]/g, ' ') + ' '
+  return v.longueurs.find((l) => n.includes(' ' + normer(l.etiquette) + ' '))?.slug ?? (uniqueParDefaut && v.longueurs.length === 1 ? v.longueurs[0].slug : null)
 }
 
 /* ----------------------------------------------------------- recalcul --- */
@@ -98,7 +98,9 @@ function produitPour(x, o, c, v, longueur) {
   if (!besoinVehicule(o, c)) return x
   if (etatVehicule(o, v, c) === 'non-compatible') return { ...x, incompatible: nomCourt(v, c) }
   const s0 = x.choix ?? choixDepuisId(x, o, c)
-  const s = completerChoix(o, c, { ...s0, vehicule: v.slug, longueur: longueur ?? (s0.vehicule === v.slug ? s0.longueur : null) })
+  // Longueur : celle choisie dans le panneau, sinon celle déjà connue pour ce véhicule (choix enregistrés ou détail « … L1H1 »).
+  const connue = s0.vehicule === v.slug ? s0.longueur ?? longueurDuNom(v, x.detail, false) : null
+  const s = completerChoix(o, c, { ...s0, vehicule: v.slug, longueur: longueur ?? connue ?? null })
   const n = elementDevis(o, c, s, x.url)
   return { ...x, id: n.id, detail: n.detail ? n.detail[0].toUpperCase() + n.detail.slice(1) : n.detail, prix: prixRemise(o, n.prix),
     vehicules: n.vehicules, choix: n.choix, produit: o.slug, besoinVehicule: true, incompatible: null }

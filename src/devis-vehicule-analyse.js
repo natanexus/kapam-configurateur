@@ -6,7 +6,7 @@ export const normer = (t) => String(t ?? '').toLowerCase().normalize('NFD').repl
 export const cleNom = (nom) => normer(String(nom ?? '').split('·')[0])
 
 /** Ligne qui attend un véhicule : drapeau posé à l'ajout, sinon la mention écrite dans le détail (lignes plus anciennes). */
-export const attendVehicule = (x) => !x.choix?.vehicule && !x.vehicules?.length
+export const attendVehicule = (x) => !x.incompatible && !x.choix?.vehicule && !x.vehicules?.length
   && (x.besoinVehicule === true || /v[ée]hicule à préciser/i.test(x.detail ?? ''))
 
 /**
