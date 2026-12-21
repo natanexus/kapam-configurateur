@@ -291,14 +291,14 @@ describe('Mon devis : un seul véhicule (21/12)', async () => {
     const r = appliquerVehicule([libre, jumpy, water, prise], c, v('trafic-3'), 'trafic-l1')
     const aer = r.filter((x) => x.produit === 'aerateurs')
     expect(aer).toHaveLength(1)                                              // les deux aérateurs deviennent la même ligne
-    expect(aer[0]).toMatchObject({ prix: 125, quantite: 2 })
+    expect(aer[0]).toMatchObject({ prix: 125, quantite: 1 })
     expect(aer[0].detail).toMatch(/^Renault Trafic 3/)
     expect(aer[0].choix.vehicule).toBe('trafic-3')
     expect(r.find((x) => x.id.startsWith('water')).incompatible).toBe('Renault Trafic 3')
     expect(r.find((x) => x.produit === 'prise-ext')).toEqual(prise)          // ne dépend pas du véhicule : inchangé
     const deux = appliquerVehicule([libre, el('aerateurs', { vehicule: 'jumpy-3' })], c, v('trafic-3'))
     expect(deux).toHaveLength(1)
-    expect(deux[0].quantite).toBe(2)
+    expect(deux[0].quantite).toBe(1)
   })
 
   it('longueur : prise dans le nom, sinon à préciser', () => {

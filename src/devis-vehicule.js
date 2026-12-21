@@ -127,7 +127,8 @@ function kitPour(x, c, v, longueur) {
 }
 
 /**
- * Applique un véhicule (et sa longueur si connue) à toutes les lignes ajoutées. Les doublons créés sont fusionnés.
+ * Applique un véhicule (et sa longueur si connue) à toutes les lignes ajoutées. Les doublons créés sont fusionnés
+ * (plus grande quantité).
  * @returns {object[]} nouveaux éléments
  */
 export function appliquerVehicule(elements, c, v, longueur = null) {
@@ -141,7 +142,8 @@ export function appliquerVehicule(elements, c, v, longueur = null) {
       y = o ? produitPour(x, o, c, v, longueur) : x
     }
     const deja = out.find((z) => z.id === y.id)
-    if (deja) deja.quantite = Math.min(99, (deja.quantite ?? 1) + (y.quantite ?? 1)); else out.push({ ...y })
+    // Le même produit pour deux véhicules devient une seule ligne : c'était le même besoin, on garde la plus grande quantité.
+    if (deja) deja.quantite = Math.max(deja.quantite ?? 1, y.quantite ?? 1); else out.push({ ...y })
   }
   // Pose en atelier : son palier suit le nouveau prix du kit.
   for (const m of out.filter((z) => String(z.id).startsWith('montage:'))) {
