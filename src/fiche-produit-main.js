@@ -9,6 +9,15 @@ export { creerFicheProduit }
 function demarrer() {
   if (!document.querySelector('[data-fiche="accessoire"]')) return
   const brut = lireCatalogue(document)
+  // Kits et finitions : pas dans le bloc caché du gabarit, mais présents ailleurs dans la page (menus) : on les y prend.
+  if (!brut.kits?.length || !brut.finitions?.length) {
+    const page = lireCatalogue({ querySelector: () => null, querySelectorAll: (q) => document.querySelectorAll(q) })
+    for (const cle of ['kits', 'finitions']) {
+      if (brut[cle]?.length) continue
+      const vus = new Set()
+      brut[cle] = (page[cle] ?? []).filter((x) => x.slug && !vus.has(x.slug) && vus.add(x.slug))
+    }
+  }
   const catalogue = indexer(brut)
   catalogue.gammesNuanciers = brut.gammesNuanciers ?? []
   catalogue.decors = brut.decors ?? []

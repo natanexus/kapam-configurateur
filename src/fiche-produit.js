@@ -41,10 +41,18 @@ const normer = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[�
 /* ------------------------------------------------------------ véhicules --- */
 
 export const marqueDe = (v, c) => c.par.marques.get(v?.marque)?.nom ?? ''
-/** « Trafic 3 » : le modèle seul, pour la pastille « Compatible Trafic 3 ». */
-export const modeleCourt = (v) => String(v?.modele ?? '').trim()
-/** « Renault Trafic 3 · 2014+ » : pour Mon devis et la ligne « Ajouté avec ». */
-export const nomVehicule = (v, c) => [marqueDe(v, c), modeleCourt(v)].filter(Boolean).join(' ') + (v?.millesime ? ` · ${v.millesime}` : '')
+const MARQUES_COURTES = { Volkswagen: 'VW' }
+/** « Vito W447 (phase III) » → « Vito W447 », « Ducato L1/L2 » → « Ducato », « Transit Custom V710 » → « Transit Custom ». */
+export const modeleCourt = (v) => String(v?.modele ?? '')
+  .replace(/\s*\([^)]*\)/g, '').replace(/\s+L\d(\s*\/\s*L\d)*\b/g, '').replace(/\s+V\d{3}\b/g, '').replace(/\s+/g, ' ').trim()
+/** « Renault Trafic 3 » : pour l'écran (Ajouté avec, messages). */
+export const nomCourt = (v, c) => [marqueDe(v, c), modeleCourt(v)].filter(Boolean).join(' ')
+/** « Renault Trafic 3 · 2014+ » : pour Mon devis, qui garde le millésime. */
+export const nomVehicule = (v, c) => [marqueDe(v, c), v?.modele].filter(Boolean).join(' ') + (v?.millesime ? ` · ${v.millesime}` : '')
+
+/** Le produit dépend-il du véhicule ? Sinon pas de bloc véhicule (maquette du 21/12 : Pack Prise, Tablette). */
+export const besoinVehicule = (o) => !!(liste(o.plateformes).length || liste(o.nonCompatibles).length || num(o.prixL2) || num(o.prixBestL2)
+  || num(o.prixVwT5) || liste(o.grille).some((x) => x.plateforme || (x.gabarit && x.gabarit !== 'toutes')))
 
 /** 'inconnu' | 'compatible' | 'non-compatible' | 'a-confirmer' (véhicule sans groupe dans le CMS, produit restreint). */
 export function etatVehicule(o, v) {
@@ -93,6 +101,7 @@ export function choixDisponibles(o, c, s) {
   const e = etatPrix(o, s)
   const lignes = lignesChoix(o, v, gabaritDe(v, s.longueur))
   return {
+    vehicule: besoinVehicule(o),
     lignes: lignes.length > 1 ? lignes : [],
     versions: versionsChoix(o, e, c),
     cases: versionsCases(o, e, c),
@@ -140,6 +149,17 @@ export function prixFiche(o, c, s) {
   return { montant: montant + sup, aPartir }
 }
 
+/** Décor posé d'office : celui coché « Par défaut » dans le CMS, sinon le premier uni de la gamme incluse (règle du 15/12). Sol : aucun. */
+export function decorParDefaut(o, c, s) {
+  const n = nuancierDe(o, c, s)
+  if (!n?.gammes.length || n.table === 'Sol') return null
+  const tous = n.gammes.flatMap((g) => g.decors.map((d) => ({ ...d, gamme: g.slug })))
+  const coche = tous.find((d) => d.defaut)
+  if (coche) return coche
+  const incluse = n.gammes.find((g) => !num(g.supplement) || !g.supplement) ?? n.gammes[0]
+  return incluse.decors.find((d) => normer(d.famille) === 'uni') ?? incluse.decors[0] ?? null
+}
+
 /** Choix par défaut : la première version, la première ligne de la grille, la finition Soft, la longueur unique. */
 export function completerChoix(o, c, s) {
   const r = { finition: 'soft', ...s }
@@ -149,6 +169,7 @@ export function completerChoix(o, c, s) {
   const d = choixDisponibles(o, c, r)
   if (d.versions.length && !d.versions.some((x) => x.slug === r.version)) r.version = d.versions[0].slug
   if (d.lignes.length && !d.lignes.some((x) => x.slug === r.ligne)) r.ligne = d.lignes[0].slug
+  if (!r.decor && nuancierDe(o, c, r)) { const d0 = decorParDefaut(o, c, r); if (d0) { r.decor = d0.slug; r.gamme = d0.gamme } }
   if (!d.lignes.length) r.ligne = lignesChoix(o, v, gabaritDe(v, r.longueur)).length === 1 ? lignesChoix(o, v, gabaritDe(v, r.longueur))[0].slug : null
   return r
 }
@@ -170,21 +191,21 @@ export function nuancierDe(o, c, s) {
 
 /** Ce que le bouton enregistre dans Mon devis. Le même produit avec d'autres choix fait une autre ligne. */
 export function elementDevis(o, c, s, url = null) {
-  const v = c.par.vehicules.get(s.vehicule) ?? null
+  const v = besoinVehicule(o) ? (c.par.vehicules.get(s.vehicule) ?? null) : null
   const morceaux = [], cle = [o.slug]
+  if (v) {
+    const l = liste(v.longueurs).find((x) => x.slug === s.longueur)
+    morceaux.push(nomCourt(v, c) + (l && dependLongueur(o) ? ` ${l.etiquette}` : ''))
+  }
+  if (aFinition(o)) { morceaux.push(s.finition === 'best' ? 'Best' : 'Soft'); cle.push(s.finition) }
+  const decor = liste(c.decors).find((d) => d.slug === s.decor)
+  if (decor && nuancierDe(o, c, s)) { morceaux.push(decor.nom); cle.push(decor.slug) }
   const ligne = liste(o.grille).find((x) => x.slug === s.ligne)
   if (ligne && choixDisponibles(o, c, s).lignes.length) { morceaux.push(ligne.libelle); cle.push(ligne.slug) }
   const version = liste(o.variantes).find((x) => x.slug === s.version)
   if (version) { morceaux.push(version.nom); cle.push(version.slug) }
   for (const slug of liste(s.cases)) { const x = liste(o.variantes).find((y) => y.slug === slug); if (x) { morceaux.push(x.nom); cle.push(x.slug) } }
-  if (aFinition(o)) { morceaux.push(s.finition === 'best' ? 'Stratifié (Best)' : 'Bois brut (Soft, Triply)'); cle.push(s.finition) }
-  const decor = liste(c.decors).find((d) => d.slug === s.decor)
-  if (decor && nuancierDe(o, c, s)) { morceaux.push(decor.nom); cle.push(decor.slug) }
-  if (v) {
-    const l = liste(v.longueurs).find((x) => x.slug === s.longueur)
-    morceaux.push(nomVehicule(v, c) + (l && dependLongueur(o) ? ` · ${l.etiquette}` : ''))
-    cle.push(v.slug)
-  }
+  if (v) cle.push(v.slug)
   if (o.montage === 'atelier') morceaux.push('pose en atelier')
   const { montant } = prixFiche(o, c, s)
   return { id: cle.join('|'), nom: o.nom, detail: morceaux.join(' · '), prix: montant, image: o.visuel ?? null, url, vehicules: v ? [nomVehicule(v, c)] : [] }
@@ -238,15 +259,81 @@ export function suggestions(o, c, { vehicule = null, pose = false, dansDevis = n
 
 /* -------------------------------------------------- compatibilité (tableau) --- */
 
-/** Modèles proposés pour ce produit : « Renault Trafic 3 », … (vide = tous les véhicules). */
+/** « Trafic 2 », « Trafic 3 » → « Trafic 2 et 3 » ; « Combi T2 », « Combi T3 » → « Combi T2 et T3 ». */
+function joindreModeles(noms) {
+  const familles = new Map()
+  for (const n of noms) {
+    const [tete, ...reste] = n.split(' ')
+    const cle = reste.length ? tete : n
+    if (!familles.has(cle)) familles.set(cle, [])
+    if (reste.length) familles.get(cle).push(reste.join(' '))
+  }
+  const parties = [...familles].map(([tete, suites]) => (suites.length ? `${tete} ${liste_fr(suites)}` : tete))
+  return liste_fr(parties)
+}
+const liste_fr = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0] ?? '')
+
+/** Véhicules prévus, regroupés par marque : « Renault Trafic 2 et 3 », « VW T4, T5-T6-T6.1 et Combi T2 et T3 »… (vide = tous). */
 export function modelesCompatibles(o, c) {
   if (!liste(o.plateformes).length && !liste(o.nonCompatibles).length) return []
-  const vus = new Set()
-  return c.vehicules.filter((v) => vivant(v) && v.plateforme && compatiblePlateforme(o, v.plateforme))
-    .map((v) => `${marqueDe(v, c)} ${modeleCourt(v)}`.trim())
-    .filter((n) => !vus.has(n) && vus.add(n))
+  const parMarque = new Map()
+  for (const v of c.vehicules) {
+    if (!vivant(v) || !v.plateforme || !compatiblePlateforme(o, v.plateforme)) continue
+    const m = marqueDe(v, c)
+    if (!parMarque.has(m)) parMarque.set(m, [])
+    const n = modeleCourt(v)
+    if (!parMarque.get(m).includes(n)) parMarque.get(m).push(n)
+  }
+  return [...parMarque].sort(([a], [b]) => a.localeCompare(b, 'fr'))
+    .map(([m, noms]) => `${MARQUES_COURTES[m] ?? m} ${joindreModeles(noms)}`)
 }
 
-export const kitsCompatibles = (o, c) => liste(o.kits).map((k) => c.par.kits.get(k)?.nom ?? k)
+/** Modèles non prévus (produits « tous sauf »), même regroupement. */
+export function modelesExclus(o, c) {
+  const parMarque = new Map()
+  for (const v of c.vehicules) {
+    if (!vivant(v) || !v.plateforme || compatiblePlateforme(o, v.plateforme)) continue
+    const m = marqueDe(v, c)
+    if (!parMarque.has(m)) parMarque.set(m, [])
+    const n = modeleCourt(v)
+    if (!parMarque.get(m).includes(n)) parMarque.get(m).push(n)
+  }
+  return [...parMarque].map(([m, noms]) => `${MARQUES_COURTES[m] ?? m} ${joindreModeles(noms)}`)
+}
+
+export const kitsCompatibles = (o, c) => liste(o.kits).map((k) => c.par.kits.get(k)?.nom ?? `Kit ${k.charAt(0).toUpperCase()}${k.slice(1)}`)
 
 export { euros }
+
+/* -------------------------------------------------- textes de la fiche --- */
+
+/** « les Aérateurs de fenêtres », « la Tablette cuisine », « le Pack Prise EXT », « l'Aérateur de toit ». */
+export function avecArticle(nom) {
+  const n = String(nom ?? '').trim(), mot = normer(n.split(' ')[0])
+  if (/[sx]$/.test(mot)) return `les ${n}`
+  if (/^[aeiouyh]/.test(mot)) return `l'${n}`
+  if (/(tion|sion|ette|elle|ure|iere|ise|ade|ude|ence|ance|ee|sse|ie|nge|rte|ine|ille)$/.test(mot)) return `la ${n}`
+  return `le ${n}`
+}
+
+const RUBRIQUES = {
+  'options-du-kit': ['Voir les options du kit', '/boutique/accessoires'],
+  'vitrage-isolation-aeration': ['Voir vitrage, isolation et aération', '/boutique/accessoires'],
+  'parois-plafond-plancher': ['Voir parois, plafond et plancher', '/boutique/accessoires'],
+  accessoires: ['Voir les accessoires', '/boutique/accessoires'],
+  electricite: ["Voir l'électricité", '/boutique/pieces-et-electricite'],
+  'mise-en-eau': ['Voir la mise en eau', '/boutique/pieces-et-electricite'],
+  'wc-electromenager': ['Voir WC et électroménager', '/boutique/pieces-et-electricite'],
+  chauffage: ['Voir le chauffage', '/boutique/pieces-et-electricite'],
+}
+/** Bouton de la section recommandations : la rubrique du produit, filtrée sur le véhicule s'il est connu. */
+export function lienRubrique(o, v = null) {
+  const [libelle, page] = RUBRIQUES[o.section] ?? ['Voir tous les accessoires', '/boutique/accessoires']
+  const p = new URLSearchParams()
+  if (RUBRIQUES[o.section]) p.set('type', o.section)
+  if (v) { p.set('marque', v.marque); p.set('modele', v.slug) }
+  const q = p.toString()
+  return { libelle, href: page + (q ? `?${q}` : '') }
+}
+
+export const LIBELLES_GABARIT = { court: 'Court', moyen: 'Moyen', long: 'Long' }

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { indexer } from '../src/catalogue.js'
 import {
   etatVehicule, dependLongueur, prixFiche, completerChoix, choixDisponibles, elementDevis, suggestions,
-  modelesCompatibles, vehiculeMemorise, nuancierDe, prixCarte, CLE_CHOIX,
+  modelesCompatibles, vehiculeMemorise, nuancierDe, prixCarte, CLE_CHOIX, modeleCourt, avecArticle, besoinVehicule,
 } from '../src/fiche-produit.js'
 import { creerFicheProduit } from '../src/fiche-produit-vue.js'
 
@@ -60,7 +60,7 @@ describe('compatibilité', () => {
     expect(etatVehicule(o('plancher'), c.par.vehicules.get('vieux'))).toBe('compatible')
   })
   it('modèles compatibles du tableau', () => {
-    expect(modelesCompatibles(o('aerateurs'), c)).toEqual(['Renault Trafic 3', 'Citroën Jumpy 3'])
+    expect(modelesCompatibles(o('aerateurs'), c)).toEqual(['Citroën Jumpy 3', 'Renault Trafic 3'])
     expect(modelesCompatibles(o('plancher'), c)).toEqual([])
   })
 })
@@ -110,7 +110,7 @@ describe('Mon devis', () => {
     const s = completerChoix(o('plancher'), c, { vehicule: 'trafic-3', longueur: 'trafic-l2', finition: 'best', decor: 'chene', gamme: 'essentiel' })
     const el = elementDevis(o('plancher'), c, s)
     expect(el.id).toBe('plancher|best|chene|trafic-3')
-    expect(el.detail).toBe('Stratifié (Best) · Chêne · Renault Trafic 3 · 2014+ · L2')
+    expect(el.detail).toBe('Renault Trafic 3 L2 · Best · Chêne')
     expect(el.vehicules).toEqual(['Renault Trafic 3 · 2014+'])
   })
   it('pose atelier mentionnée', () => {
@@ -135,6 +135,31 @@ describe('recommandations', () => {
     expect(prixCarte(o('plancher'), c)).toEqual({ montant: 249, des: true })
     expect(prixCarte(o('water'), c)).toEqual({ montant: 120, des: false })
     expect(prixCarte(o('aerateurs'), c, c.par.vehicules.get('trafic-3'))).toEqual({ montant: 125, des: false })
+  })
+})
+
+describe('textes', () => {
+  it('noms courts et regroupements', () => {
+    expect(modeleCourt({ modele: 'Vito W447 (phase III)' })).toBe('Vito W447')
+    expect(modeleCourt({ modele: 'Ducato L1/L2' })).toBe('Ducato')
+    expect(modeleCourt({ modele: 'Transit Custom V710' })).toBe('Transit Custom')
+    const cc = indexer({ ...brut, vehicules: [
+      { slug: 't2', marque: 'renault', modele: 'Trafic 2', plateforme: 'x82', kits: [], statut: 'valide' },
+      { slug: 't3', marque: 'renault', modele: 'Trafic 3', plateforme: 'x82', kits: [], statut: 'valide' },
+      { slug: 'vi', marque: 'renault', modele: 'Master', plateforme: 'x82', kits: [], statut: 'valide' }] })
+    expect(modelesCompatibles(cc.par.options.get('aerateurs'), cc)).toEqual(['Renault Trafic 2 et 3 et Master'])
+  })
+  it('article devant le nom', () => {
+    expect(avecArticle('Aérateurs de fenêtres')).toBe('les Aérateurs de fenêtres')
+    expect(avecArticle('Tablette cuisine')).toBe('la Tablette cuisine')
+    expect(avecArticle('Pack Prise EXT')).toBe('le Pack Prise EXT')
+    expect(avecArticle('Aérateur de toit inox')).toBe("l'Aérateur de toit inox")
+    expect(avecArticle('Décoration plancher')).toBe('la Décoration plancher')
+  })
+  it('bloc véhicule seulement si le produit en dépend', () => {
+    expect(besoinVehicule(o('aerateurs'))).toBe(true)
+    expect(besoinVehicule(o('prise-ext'))).toBe(false)
+    expect(besoinVehicule(o('plancher'))).toBe(true)
   })
 })
 
@@ -188,7 +213,9 @@ describe('rendu de la fiche', () => {
     expect(b.dataset.vehicules).toBe('Renault Trafic 3 · 2014+')
     expect(memo[CLE_CHOIX]).toEqual({ m: 'Renault', v: 'Trafic 3', a: '2014+' })
     expect(document.querySelector('[data-fp-longueur]')).toBeNull()
-    expect(document.querySelectorAll('.kp-carte')[0].querySelector('.kp-carte_pastille')).toBeNull()
+    expect(document.querySelectorAll('.kp-carte')[0].querySelector('.kp-carte_pastille').textContent).toBe('Compatible Trafic 3')
+    expect(document.querySelector('[data-bloc="suggestions"] h2').textContent).toBe('Souvent ajouté avec les Aérateurs')
+    expect(document.querySelector('.kp-fp_etat.est-ok')).not.toBeNull()
     document.querySelector('[data-fp-effacer]').click()
     expect(memo[CLE_CHOIX]).toBeUndefined()
     expect(b.dataset.devisAjouter).toBe('aerateurs')
@@ -213,8 +240,8 @@ describe('rendu de la fiche', () => {
     document.querySelector('[data-fp-gamme="premium"]').click()
     document.querySelector('[data-fp-decor="noir"]').click()
     expect(document.querySelector('[data-champ="prix"]').textContent).toBe('339\u00a0€')
-    expect(document.querySelector('.button-primary').dataset.detail).toBe('Stratifié (Best) · Noir')
-    expect(document.querySelector('.kp-fp_ajoute').textContent).toBe('Ajouté avec : Stratifié (Best) · Noir · véhicule à préciser')
+    expect(document.querySelector('.button-primary').dataset.detail).toBe('Best · Noir')
+    expect(document.querySelector('.kp-fp_ajoute').textContent).toBe('Ajouté avec : Best · Noir · véhicule à préciser')
   })
 
   it('remise du CMS appliquée au prix recalculé, ancien prix barré', () => {
