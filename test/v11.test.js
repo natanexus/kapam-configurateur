@@ -1082,6 +1082,15 @@ describe('arrivée depuis une fiche kit (21/12)', async () => {
     expect(e.intention).toBeUndefined()
   })
 
+  it('housses de la fiche : gamme et décor posés ensemble', () => {
+    const v = trafic(), l = v.longueurs[0].slug
+    const d = cat.nuanciers?.literie?.decors?.at(-1)
+    if (!d) return
+    demarrer(etatDepuisFiche({ ...R.etatVide(), v: 11 }, lireIntention(`?kit=travel&finition=soft&literie=${d.id}`), cat, memo(v, l)))
+    const e = app.etat()
+    expect([e.attributs.literie, e.attributs.literie_decor]).toEqual([d.gamme, d.id])
+  })
+
   it('longueur inconnue : le choix du véhicule est demandé, puis la sélection de la fiche est posée', () => {
     const v = trafic()
     demarrer(etatDepuisFiche({ ...R.etatVide(), v: 11 }, lireIntention('?kit=travel&finition=soft&montage=atelier'), cat, memo(v, null)))

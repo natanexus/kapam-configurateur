@@ -1253,11 +1253,23 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (x.kits.length && !x.kits.includes(it.kit)) return            // kit non proposé sur ce véhicule : le choix d'office s'applique
     if (etat.kit !== it.kit) { etat.kit = it.kit; etat.finition = null; etat.agencement = null; etat.options = {}; etat.versions = {}; etat.cases = {}; etat.packs = {} }
     if (it.finition && cat.par.finitions.has(it.finition) && R.prixKit(etat, cat, it.kit, it.finition).dispo) etat.finition = it.finition
-    etat.attributs = { ...(etat.attributs ?? {}) }
-    if (it.literie) etat.attributs.literie = it.literie
-    if (it.stratifie && etat.finition === 'best') etat.attributs.stratifie = it.stratifie
+    const decors = {}
+    if (it.literie) decors.literie = it.literie
+    if (it.stratifie && etat.finition === 'best') decors.stratifie = it.stratifie
+    if (Object.keys(decors).length) etat.intentionDecors = decors
     if (it.montage) etat.montage = it.montage
     etat.ui.groupe = 'accessoires'; etat.ui.sous = null
+  }
+
+  /** Housses et stratifié de la fiche : posés dès que les nuanciers sont là (gamme et décor vont ensemble). */
+  function appliquerDecorsIntention() {
+    if (!cat.nuanciers || cat.nuanciersEnAttente) return
+    const it = etat.intentionDecors; delete etat.intentionDecors
+    etat.attributs = { ...(etat.attributs ?? {}) }
+    for (const [cle, id] of Object.entries(it)) {
+      const d = cat.nuanciers[cle]?.decors?.find((x) => x.id === id)
+      if (d) { etat.attributs[cle] = d.gamme; etat.attributs[cle + '_decor'] = d.id }
+    }
   }
 
   function poserParDefaut() {
@@ -1444,6 +1456,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (etat.etape === 2 && !(v() && R.longueur(etat, cat))) etat.etape = etat.marque ? 1 : 0
     if (etat.etape === 3 && !etat.demande && !(pret() && etat.montage)) etat.etape = v() && R.longueur(etat, cat) ? 2 : etat.marque ? 1 : 0
     if (etat.etape === 2 && !etat.demande && etat.intention) appliquerIntention()   // arrivée depuis une fiche kit (depuis-fiche.js)
+    if (etat.intentionDecors && etat.kit) appliquerDecorsIntention()
     if (etat.etape === 2 && !etat.demande) poserParDefaut()          // Travel et Soft d'office à l'étape Kit (point Willy × Thomas du 14/12)
     if (pret() && !etat.montage) etat.montage = 'soi-meme'          // « En kit » d'office (réunion du 05/11)
     etat = R.nettoyer(etat, cat)
