@@ -38,12 +38,13 @@ function fusionner(docs) {
 /** Catalogue complet, lu une fois par page sur /donnees-catalogue (à défaut sur les pages de secours). */
 export function chargerCatalogue(win = globalThis) {
   if (promesse) return promesse
-  const lire = (url) => win.fetch(url, { credentials: 'same-origin' })
+  // « no-cache » : le navigateur revalide auprès du CDN (rapide) au lieu de resservir une vieille réponse, par exemple une 404 d'avant la publication.
+  const lire = (url) => win.fetch(url, { credentials: 'same-origin', cache: 'no-cache' })
     .then((r) => { if (!r.ok) throw new Error(`${url} : ${r.status}`); return r.text() })
     .then((t) => new win.DOMParser().parseFromString(t, 'text/html'))
   const construire = (docs) => {
     const brut = fusionner(docs)
-    if (!brut.options?.length || !brut.vehicules?.length) throw new Error('données catalogue vides')
+    if (!brut.options?.length || !brut.vehicules?.length || !brut.grille?.length) throw new Error('données catalogue incomplètes')
     const c = indexer(brut)
     c.gammesNuanciers = brut.gammesNuanciers ?? []
     c.decors = brut.decors ?? []
