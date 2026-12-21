@@ -51,14 +51,19 @@ export const nomCourt = (v, c) => [marqueDe(v, c), modeleCourt(v)].filter(Boolea
 export const nomVehicule = (v, c) => [marqueDe(v, c), v?.modele].filter(Boolean).join(' ') + (v?.millesime ? ` · ${v.millesime}` : '')
 
 /** Le produit dépend-il du véhicule ? Sinon pas de bloc véhicule (maquette du 21/12 : Pack Prise, Tablette). */
-export const besoinVehicule = (o) => !!(liste(o.plateformes).length || liste(o.nonCompatibles).length || num(o.prixL2) || num(o.prixBestL2)
+export const besoinVehicule = (o, c = null) => !!(restreint(o) || chaine(o, c).slice(1).some(restreint) || num(o.prixL2) || num(o.prixBestL2)
   || num(o.prixVwT5) || liste(o.grille).some((x) => x.plateforme || (x.gabarit && x.gabarit !== 'toutes')))
 
+const restreint = (x) => !!(liste(x?.plateformes).length || liste(x?.nonCompatibles).length)
+/** Le produit et ceux dont il dépend (« Dépend de ») : un véhicule doit convenir à tous. */
+const chaine = (o, c) => [o, ...liste(o.dependDe).map((d) => c?.par.options.get(d)).filter(Boolean)]
+
 /** 'inconnu' | 'compatible' | 'non-compatible' | 'a-confirmer' (véhicule sans groupe dans le CMS, produit restreint). */
-export function etatVehicule(o, v) {
+export function etatVehicule(o, v, c = null) {
   if (!v) return 'inconnu'
-  if (!v.plateforme) return liste(o.plateformes).length || liste(o.nonCompatibles).length ? 'a-confirmer' : 'compatible'
-  return compatiblePlateforme(o, v.plateforme) ? 'compatible' : 'non-compatible'
+  const l = chaine(o, c)
+  if (!v.plateforme) return l.some(restreint) ? 'a-confirmer' : 'compatible'
+  return l.every((x) => compatiblePlateforme(x, v.plateforme)) ? 'compatible' : 'non-compatible'
 }
 
 /** Le prix change-t-il avec la longueur du véhicule ? (option B validée le 21/12 : 3e menu seulement dans ce cas) */
@@ -101,7 +106,7 @@ export function choixDisponibles(o, c, s) {
   const e = etatPrix(o, s)
   const lignes = lignesChoix(o, v, gabaritDe(v, s.longueur))
   return {
-    vehicule: besoinVehicule(o),
+    vehicule: besoinVehicule(o, c),
     lignes: lignes.length > 1 ? lignes : [],
     versions: versionsChoix(o, e, c),
     cases: versionsCases(o, e, c),
@@ -193,7 +198,7 @@ export function nuancierDe(o, c, s) {
 
 /** Ce que le bouton enregistre dans Mon devis. Le même produit avec d'autres choix fait une autre ligne. */
 export function elementDevis(o, c, s, url = null) {
-  const v = besoinVehicule(o) ? (c.par.vehicules.get(s.vehicule) ?? null) : null
+  const v = besoinVehicule(o, c) ? (c.par.vehicules.get(s.vehicule) ?? null) : null
   const morceaux = [], cle = [o.slug]
   if (v) {
     const l = liste(v.longueurs).find((x) => x.slug === s.longueur)

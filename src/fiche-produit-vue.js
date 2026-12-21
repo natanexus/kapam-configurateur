@@ -313,7 +313,7 @@ export function creerFicheProduit({ document: doc = document, catalogue: c, stoc
   /* ------------------------------------------------------------ rendu --- */
   function rendre() {
     const v = c.par.vehicules.get(s.vehicule) ?? null
-    const etat = etatVehicule(o, v)
+    const etat = etatVehicule(o, v, c)
     const d = choixDisponibles(o, c, s)
     zone.innerHTML = htmlChoix(d) + (d.vehicule ? htmlVehicule(v, etat) : '')
 
@@ -373,7 +373,7 @@ export function creerFicheProduit({ document: doc = document, catalogue: c, stoc
     }
   })
   bouton?.addEventListener('click', (ev) => { if (bouton.getAttribute('aria-disabled') === 'true') ev.preventDefault() })
-  doc.defaultView?.addEventListener?.('kapam:devis', () => rendreSuggestions(c.par.vehicules.get(s.vehicule) ?? null, etatVehicule(o, c.par.vehicules.get(s.vehicule) ?? null)))
+  doc.defaultView?.addEventListener?.('kapam:devis', () => rendreSuggestions(c.par.vehicules.get(s.vehicule) ?? null, etatVehicule(o, c.par.vehicules.get(s.vehicule) ?? null, c)))
 
   rendre()
   return { etat: () => ({ ...s }), changer, rendre, option: o }
