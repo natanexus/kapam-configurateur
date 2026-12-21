@@ -10,6 +10,7 @@ import { compatiblePlateforme } from './catalogue.js'
 import { num } from './regles.js'
 import { euros } from './format.js'
 import { pourcentage, remiser, barrer } from './remise.js'
+import { stockageSession } from './stockage-session.js'
 
 const CSS = `
 .kp-fp{display:flex;flex-direction:column;gap:28px;margin:8px 0 24px}
@@ -86,14 +87,7 @@ const CSS = `
 const ech = (t) => String(t ?? '').replace(/[&<>"']/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]))
 const prixTexte = ({ montant, aPartir, des }) => (num(montant) ? `${aPartir || des ? 'dès ' : ''}${euros(montant)}` : '')
 
-/** Stockage de session (véhicule partagé avec les fiches kit et les landings). */
-export function stockageSession(win = globalThis) {
-  const s = () => { try { return win.sessionStorage } catch { return null } }
-  return {
-    lire: (cle) => { try { const v = s()?.getItem(cle); if (v == null) return null; try { return JSON.parse(v) } catch { return v } } catch { return null } },
-    ecrire: (cle, v) => { try { if (v == null) s()?.removeItem(cle); else s()?.setItem(cle, typeof v === 'string' ? v : JSON.stringify(v)) } catch { /* indisponible */ } },
-  }
-}
+export { stockageSession }
 
 export function creerFicheProduit({ document: doc = document, catalogue: c, stockage = stockageSession(doc.defaultView) }) {
   const fiche = doc.querySelector('[data-fiche="accessoire"]')

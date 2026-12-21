@@ -6,6 +6,7 @@ import { creerDevis, lireFormules } from './devis.js'
 import { creerListe } from './devis-liste.js'
 import { creerRecap, envoyerVersFormulaire } from './devis-recap.js'
 import { poserLibellesClient } from './libelles-client.js'
+import { brancherLienConfigurateur } from './lien-configurateur.js'
 
 export { creerDevis, lireFormules }
 
@@ -24,6 +25,7 @@ function demarrerListe() {
 function demarrer() {
   poserLibellesClient(document)
   demarrerListe()
+  brancherLienConfigurateur(document, window)
   const racine = document.querySelector('[data-devis]')
   if (!racine) return
   const zone = racine.querySelector('[data-devis-donnees]') ?? racine

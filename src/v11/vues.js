@@ -1245,6 +1245,21 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
 
   /** Kit et finition d'office à l'étape Kit : Travel (sinon le premier kit chiffré du véhicule), en Soft (sinon la première finition chiffrée).
    *  La 3D montre ainsi un kit dès l'arrivée, et ce kit est dans le devis. Une finition qui n'existe pas pour le kit choisi est remplacée. */
+  /** Choix venus d'une fiche kit, posés une fois le véhicule et sa longueur connus ; on ouvre ensuite les accessoires. */
+  function appliquerIntention() {
+    const it = etat.intention, x = v()
+    if (!x || !R.longueur(etat, cat)) return
+    delete etat.intention
+    if (x.kits.length && !x.kits.includes(it.kit)) return            // kit non proposé sur ce véhicule : le choix d'office s'applique
+    if (etat.kit !== it.kit) { etat.kit = it.kit; etat.finition = null; etat.agencement = null; etat.options = {}; etat.versions = {}; etat.cases = {}; etat.packs = {} }
+    if (it.finition && cat.par.finitions.has(it.finition) && R.prixKit(etat, cat, it.kit, it.finition).dispo) etat.finition = it.finition
+    etat.attributs = { ...(etat.attributs ?? {}) }
+    if (it.literie) etat.attributs.literie = it.literie
+    if (it.stratifie && etat.finition === 'best') etat.attributs.stratifie = it.stratifie
+    if (it.montage) etat.montage = it.montage
+    etat.ui.groupe = 'accessoires'; etat.ui.sous = null
+  }
+
   function poserParDefaut() {
     const x = v(); if (!x || !R.longueur(etat, cat)) return
     const chiffre = (kit, f) => !!f && cat.par.finitions.has(f) && R.prixKit(etat, cat, kit, f).dispo
@@ -1428,6 +1443,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (etat.etape === 1 && !etat.marque && !etat.demande) etat.etape = 0
     if (etat.etape === 2 && !(v() && R.longueur(etat, cat))) etat.etape = etat.marque ? 1 : 0
     if (etat.etape === 3 && !etat.demande && !(pret() && etat.montage)) etat.etape = v() && R.longueur(etat, cat) ? 2 : etat.marque ? 1 : 0
+    if (etat.etape === 2 && !etat.demande && etat.intention) appliquerIntention()   // arrivée depuis une fiche kit (depuis-fiche.js)
     if (etat.etape === 2 && !etat.demande) poserParDefaut()          // Travel et Soft d'office à l'étape Kit (point Willy × Thomas du 14/12)
     if (pret() && !etat.montage) etat.montage = 'soi-meme'          // « En kit » d'office (réunion du 05/11)
     etat = R.nettoyer(etat, cat)

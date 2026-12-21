@@ -1039,3 +1039,72 @@ describe('retours mobile du 15/12 (14 h)', () => {
     expect($('meta[name="viewport"]').content).toBe('width=device-width, initial-scale=1, viewport-fit=cover')
   })
 })
+
+describe('arrivée depuis une fiche kit (21/12)', async () => {
+  const { lireIntention, etatDepuisFiche } = await import('../src/v11/depuis-fiche.js')
+  const { parametresFiche, estLienConfigurateur } = await import('../src/lien-configurateur.js')
+  const trafic = () => cat.vehicules.find((x) => x.kits.includes('travel') && x.longueurs.length > 1)
+  const memo = (v, longueur) => (cle) => ({
+    'kapam.compat.choix': { m: cat.par.marques.get(v.marque)?.nom, v: v.modele, a: v.millesime ?? '' },
+    'kapam.compat.longueur': longueur ? { vehicule: v.slug, longueur } : null,
+  })[cle] ?? null
+  const demarrer = (e) => { document.body.innerHTML = PAGE; app = creerApp({ document, catalogue: cat, etat: e }); app.rendre() }
+
+  it('lit l’adresse : kit et finition en minuscules, décors avec leur casse, montage contrôlé', () => {
+    expect(lireIntention('?kit=travel&finition=best&literie=t_coton_sapin&stratifie=u_H852_W03&montage=atelier'))
+      .toEqual({ kit: 'travel', finition: 'best', literie: 't_coton_sapin', stratifie: 'u_H852_W03', montage: 'atelier' })
+    expect(lireIntention('?finition=soft')).toBeNull()
+    expect(lireIntention('?kit=travel&montage=n-importe').montage).toBeNull()
+  })
+
+  it('fiche → adresse : stratifié seulement en Best, pose seulement si cochée', () => {
+    const c = { kit: 'travel', finition: 'Soft', tissu: { id: 't_coton_sapin' }, stratifie: { id: 'u_H852_W03' } }
+    expect(parametresFiche(c, false).toString()).toBe('kit=travel&finition=soft&literie=t_coton_sapin')
+    expect(parametresFiche({ ...c, finition: 'Best' }, true).toString()).toBe('kit=travel&finition=best&literie=t_coton_sapin&stratifie=u_H852_W03&montage=atelier')
+  })
+
+  it('liens réécrits : ceux du contenu, pas la navigation ni « Modifier la configuration »', () => {
+    document.body.innerHTML = '<nav><a id="n" href="/configurateur">C</a></nav><main><a id="m" href="/configurateur">P</a><a id="d" data-action="modifier" href="/configurateur">M</a><a id="x" href="/configurateur?formule=kit">F</a></main>'
+    const b = 'https://kapam.webflow.io/config-kits/travel'
+    expect(estLienConfigurateur(document.getElementById('m'), b)).toBe(true)
+    expect(estLienConfigurateur(document.getElementById('n'), b)).toBe(false)
+    expect(estLienConfigurateur(document.getElementById('d'), b)).toBe(false)
+    expect(estLienConfigurateur(document.getElementById('x'), b)).toBe(false)
+  })
+
+  it('véhicule et longueur connus sur le site : kit, finition, housses et pose posés, onglet Accessoires', () => {
+    const v = trafic(), l = v.longueurs[0].slug
+    const it0 = lireIntention('?kit=travel&finition=soft&montage=atelier')
+    demarrer(etatDepuisFiche({ ...R.etatVide(), v: 11 }, it0, cat, memo(v, l)))
+    const e = app.etat()
+    expect([e.vehicule, e.longueur, e.kit, e.finition, e.montage]).toEqual([v.slug, l, 'travel', 'soft', 'atelier'])
+    expect(e.ui.groupe).toBe('accessoires')
+    expect(e.intention).toBeUndefined()
+  })
+
+  it('longueur inconnue : le choix du véhicule est demandé, puis la sélection de la fiche est posée', () => {
+    const v = trafic()
+    demarrer(etatDepuisFiche({ ...R.etatVide(), v: 11 }, lireIntention('?kit=travel&finition=soft&montage=atelier'), cat, memo(v, null)))
+    expect(app.etat().etape).toBe(1)
+    const b = $$('[data-liste="vehicules"] [data-longueur]').find((x) => x.dataset.vehicule === v.slug)
+    b.click()
+    clic('[data-action="suivant"]')
+    const e = app.etat()
+    expect([e.kit, e.finition, e.montage, e.ui.groupe]).toEqual(['travel', 'soft', 'atelier', 'accessoires'])
+  })
+
+  it('aucun véhicule connu : on choisit la marque puis le véhicule, la sélection de la fiche suit', () => {
+    demarrer(etatDepuisFiche({ ...R.etatVide(), v: 11 }, lireIntention('?kit=travel&finition=soft'), cat, () => null))
+    expect(app.etat().etape).toBe(0)
+    jusquA21()
+    const e = app.etat()
+    expect([e.kit, e.finition, e.ui.groupe]).toEqual(['travel', 'soft', 'accessoires'])
+  })
+
+  it('configuration enregistrée : même kit, options gardées ; autre kit, repart de zéro', () => {
+    const v = trafic(), l = v.longueurs[0].slug
+    const base = { ...R.etatVide(), v: 11, marque: v.marque, vehicule: v.slug, longueur: l, kit: 'travel', finition: 'soft', options: { x: true }, etape: 2 }
+    expect(etatDepuisFiche(base, lireIntention('?kit=travel'), cat, () => null).options).toEqual({ x: true })
+    expect(etatDepuisFiche(base, lireIntention('?kit=mado'), cat, () => null).options).toEqual({})
+  })
+})

@@ -9,6 +9,8 @@ import { poserStyles } from './styles.js'
 import { brancherOnglets } from './onglets.js'
 import { etatDuLien } from './partage.js'
 import { etatVide } from '../regles.js'
+import { lireIntention, etatDepuisFiche } from './depuis-fiche.js'
+import { stockageSession } from '../stockage-session.js'
 
 export * from '../regles.js'
 export { indexer, lireCatalogue, creerApp, depuisCms }
@@ -40,7 +42,10 @@ function demarrer() {
   // Lien partagé « #config=… » : il remplace la configuration enregistrée, puis disparaît de la barre d'adresse.
   const partage = etatDuLien(location.hash, catalogue, etatVide)
   if (/^#config=/.test(location.hash)) { try { history.replaceState(null, '', location.href.split('#')[0]) } catch { /* ignoré */ } }
-  const etat0 = partage ?? migrer(charger())
+  // Arrivée depuis une fiche kit : ?kit=…&finition=…&literie=…&stratifie=…&montage=…, puis l'adresse redevient propre.
+  const intention = partage ? null : lireIntention(location.search)
+  if (intention) { try { history.replaceState(null, '', location.pathname + location.hash) } catch { /* ignoré */ } }
+  const etat0 = partage ?? (intention ? etatDepuisFiche(migrer(charger()), intention, catalogue, stockageSession(window).lire) : migrer(charger()))
   if (nuanciersCms) catalogue.nuanciers = nuanciersCms
   else catalogue.nuanciersEnAttente = true      // repli sur le fichier : ne pas juger les gammes et décors enregistrés avant de l'avoir
   const app = creerApp({ document, catalogue, etat: etat0, sauver, effacer })
