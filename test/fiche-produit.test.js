@@ -147,7 +147,7 @@ describe('textes', () => {
       { slug: 't2', marque: 'renault', modele: 'Trafic 2', plateforme: 'x82', kits: [], statut: 'valide' },
       { slug: 't3', marque: 'renault', modele: 'Trafic 3', plateforme: 'x82', kits: [], statut: 'valide' },
       { slug: 'vi', marque: 'renault', modele: 'Master', plateforme: 'x82', kits: [], statut: 'valide' }] })
-    expect(modelesCompatibles(cc.par.options.get('aerateurs'), cc)).toEqual(['Renault Trafic 2 et 3 et Master'])
+    expect(modelesCompatibles(cc.par.options.get('aerateurs'), cc)).toEqual(['Renault Master, Trafic 2 et 3'])
   })
   it('article devant le nom', () => {
     expect(avecArticle('Aérateurs de fenêtres')).toBe('les Aérateurs de fenêtres')

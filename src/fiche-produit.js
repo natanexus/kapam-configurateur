@@ -268,8 +268,10 @@ function joindreModeles(noms) {
     if (!familles.has(cle)) familles.set(cle, [])
     if (reste.length) familles.get(cle).push(reste.join(' '))
   }
-  const parties = [...familles].map(([tete, suites]) => (suites.length ? `${tete} ${liste_fr(suites)}` : tete))
-  return liste_fr(parties)
+  const tri = (x, y) => x.localeCompare(y, 'fr', { numeric: true })
+  const parties = [...familles].sort(([x], [y]) => tri(x, y))
+    .map(([tete, suites]) => (suites.length ? `${tete} ${liste_fr(suites.sort(tri))}` : tete))
+  return parties.join(', ')
 }
 const liste_fr = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0] ?? '')
 
