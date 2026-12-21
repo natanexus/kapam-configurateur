@@ -104,3 +104,21 @@ describe('lecture des listes CMS', () => {
     expect(d.incomplet).toBe(false)
   })
 })
+
+describe('grille de prix des options et « compris en atelier » (21/12)', () => {
+  it('lit les lignes data-item="grille-options" et l\u2019interrupteur compris-atelier', () => {
+    document.body.innerHTML = `<div data-cms-donnees>
+      <div data-item="options" data-slug="deco" data-nom="Déco" data-montage="Atelier uniquement" data-statut="À valider Willy" data-prix-ttc="249">
+        <span data-champ="compris-atelier"></span>
+        <div data-refs="nonCompatibles"><span data-ref="vw-t3"></span></div></div>
+      <div data-item="options" data-slug="autre" data-nom="Autre" data-statut="Validé">
+        <span data-champ="compris-atelier" class="w-condition-invisible"></span></div>
+      <div data-item="grille-options" data-option="deco" data-plateforme="x82" data-gabarit="Long" data-libelle="Long" data-prix="1 329,50" data-statut="À valider Willy"></div>
+    </div>`
+    const brut = lireCatalogue(document)
+    expect(brut.grilleOptions).toEqual([{ option: 'deco', plateforme: 'x82', gabarit: 'long', libelle: 'Long', prix: 1329.5, statut: 'a-valider' }])
+    const [deco, autre] = brut.options
+    expect(deco).toMatchObject({ montage: 'atelier', comprisAtelier: true, nonCompatibles: ['vw-t3'] })
+    expect(autre.comprisAtelier).toBe(false)
+  })
+})

@@ -11,6 +11,7 @@ import {
   SLUG_MONTAGE, SLUG_VASP, SLUG_BICOLORE, PLATEFORME_VW_T5, SECTION_SERVICES, GAMMES_STRATIFIE, HOUSSES,
 } from './config.js'
 import { meilleure, remiser } from './remise.js'
+import { compatiblePlateforme, lignesPrixOption } from './catalogue.js'
 
 export const num = (x) => typeof x === 'number' && Number.isFinite(x)
 const somme = (l) => l.reduce((t, x) => t + x, 0)
@@ -150,6 +151,7 @@ export const versionsCases = (o, e, c) => o.variantes
 /** Une option sans aucun prix n'est pas proposée. */
 export const aUnPrix = (o) => num(o.prixTtc)
   || o.variantes.some((x) => (x.type === 'choix' || x.type === 'cases' || x.type === 'palier') && num(x.prixTtc))
+  || (o.grille ?? []).some((x) => num(x.prix))
 
 /** Remise en cours d'une option (champ CMS « Remise »), versions comprises. */
 export const remiseOption = (o, c) => meilleure([o], c.maintenant)
@@ -178,6 +180,11 @@ export function prixOptionBrut(o, e, c) {
     const choisies = e.cases?.[o.slug] ?? []
     const sel = dispo.filter((x) => choisies.includes(x.slug))
     return sel.length ? somme(sel.map((x) => x.prixTtc)) : Math.min(...dispo.map((x) => x.prixTtc))
+  }
+  // Prix qui dépend du véhicule (Config · Grille prix options, 21/12) : prix complet ; plusieurs lignes = le plus bas.
+  if (o.grille?.length && v) {
+    const lignes = lignesPrixOption(o, v.plateforme ? [v.plateforme] : [], gabarit(e, c))
+    if (lignes.length) return Math.min(...lignes.map((x) => x.prix))
   }
   if (num(o.prixVwT5) && v?.plateforme === PLATEFORME_VW_T5) return o.prixVwT5
   const choix = versionsChoix(o, e, c)
@@ -224,10 +231,19 @@ export function disponibilite(o, e, c) {
   if (o.plateformes.length && !(v?.plateforme && o.plateformes.includes(v.plateforme))) {
     return { etat: 'bloque', raison: 'plateforme', motif: o.motifIndispo || `Réservé aux plateformes ${noms(o.plateformes, c.par.plateformes)}.` }
   }
+  // « Non compatible avec » (21/12) : groupes de véhicules exclus.
+  if (v && !compatiblePlateforme(o, v.plateforme ?? null)) {
+    return { etat: 'bloque', raison: 'plateforme', motif: o.motifIndispo || 'Pas prévu pour ce véhicule.' }
+  }
   for (const dep of o.dependDe) {
     if (!e.options[dep]) {
       return { etat: 'bloque', raison: 'dependance', refs: [dep], motif: o.motifIndispo || `Nécessite « ${c.par.options.get(dep)?.nom ?? dep} ».` }
     }
+  }
+  // « Compris dans la préparation atelier » (21/12) : réservé à l'atelier et déjà payé par les postes imposés (ex. décoration
+  // des parois et portes) : jamais compté deux fois.
+  if (o.comprisAtelier && e.montage === 'atelier') {
+    return { etat: 'inclus', raison: 'inclus', motif: o.motifInclus || "Déjà compris dans les postes ajoutés d'office avec le montage à l'atelier." }
   }
   if (o.montage === 'atelier' && e.montage !== 'atelier') {
     return { etat: 'bloque', raison: 'atelier', motif: o.motifIndispo || "Posée uniquement par l'atelier Kapam : disponible avec la formule clé en main." }

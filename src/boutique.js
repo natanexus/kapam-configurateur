@@ -20,7 +20,7 @@
  *   [data-bloc="aucun-resultat"]      bloc vide, [data-champ="justification"]
  *   [data-action="tout-effacer"|"filtres"]
  */
-import { slugifier } from './catalogue.js'
+import { slugifier, compatiblePlateforme, lignesPrixOption } from './catalogue.js'
 import { num, remiseLigne } from './regles.js'
 import { meilleure, remiser, barrer } from './remise.js'
 import { PLATEFORME_VW_T5 } from './config.js'
@@ -193,6 +193,17 @@ function kitsDuPerimetre(f, c) {
 export function prixProduit(o, f, c) {
   const v = f.vehicule ? c.par.vehicules.get(f.vehicule) : null
   const gabarit = v?.longueurs.find((l) => l.slug === f.longueur)?.gabarit ?? null
+  // Prix qui dépend du véhicule (Config · Grille prix options, règle du 21/12) : prix complets, le plus bas du périmètre.
+  if (o.grille?.length) {
+    const cibles = vehiculesCibles(f, c)
+    const plateformes = cibles ? cibles.map((x) => x.plateforme).filter(Boolean) : null
+    const lignes = lignesPrixOption(o, plateformes, gabarit)
+    if (lignes.length) {
+      const montants = lignes.map((x) => x.prix), mini = Math.min(...montants), maxi = Math.max(...montants)
+      const pct = meilleure([o], c.maintenant)
+      return { montant: remiser(mini, pct), avant: pct ? mini : null, exact: mini === maxi }
+    }
+  }
   const prix = []
   const versions = (o.variantes ?? []).filter((x) => (x.type === 'choix' || x.type === 'cases') && num(x.prixTtc)
     && (!x.marque || !v || v.marque === x.marque) && (!x.saufMarque || !v || v.marque !== x.saufMarque)
@@ -225,11 +236,9 @@ export function produitVisible(o, f, c, sauf = null) {
   }
   const v = f.vehicule ? c.par.vehicules.get(f.vehicule) : null
   const kitsOk = kitsDuPerimetre(f, c)
-  // Compatibilité véhicule : plateforme requise, et kit compatible proposé sur le véhicule / la marque.
-  if (o.plateformes?.length) {
-    const cibles = vehiculesCibles(f, c)
-    if (cibles && !cibles.some((x) => x.plateforme && o.plateformes.includes(x.plateforme))) return false
-  }
+  // Compatibilité véhicule : groupes de véhicules compatibles et exclus (champs du produit), puis kit proposé sur le véhicule / la marque.
+  const cibles = vehiculesCibles(f, c)
+  if (cibles && !cibles.some((x) => compatiblePlateforme(o, x.plateforme ?? null))) return false
   if (o.kits?.length && kitsOk && !o.kits.some((k) => kitsOk.has(k))) return false
   if (sauf !== 'type' && f.type.length && !f.type.includes(o.section)) return false
   if (sauf !== 'kit' && f.kit.length && o.kits?.length && !f.kit.some((k) => o.kits.includes(k))) return false
@@ -238,7 +247,9 @@ export function produitVisible(o, f, c, sauf = null) {
     if (!num(montant)) return false
     if (!f.budget.some((t) => { const [a, b] = tranche(t); return montant >= a && montant < b })) return false
   }
-  if (f.pose && o.montage !== 'atelier') return false
+  // Pose en atelier (demande de Willy du 17/12) : les produits posés seulement par l'atelier restent masqués
+  // tant que le client ne coche pas « Pose en atelier » ; cochée, elle les ajoute aux autres.
+  if (!f.pose && o.montage === 'atelier') return false
   return true
 }
 
@@ -416,7 +427,9 @@ export function creerBoutique({ racine, catalogue: c, document: doc = document, 
         else montrer(tuile, false)
       }
     }
-    const n = visibles.length, total = mode.articles(c).filter(vivant).length
+    // Total : ce que la page propose sans aucun filtre, à l'état « Pose en atelier » près (les produits réservés à l'atelier
+    // n'entrent dans le total qu'une fois la pose cochée).
+    const n = visibles.length, total = mode.articles(c).filter((a) => vivant(a) && (f.pose || a.montage !== 'atelier')).length
     texte(q('[data-champ="compteur"]'), `${pluriel(n, mot)} sur ${total}`)
     texte(q('[data-champ="compteur-haut"]'), pluriel(n, mot))
     montrer(q('[data-bloc="aucun-resultat"]'), n === 0)

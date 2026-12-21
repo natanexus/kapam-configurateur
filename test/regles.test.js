@@ -223,3 +223,28 @@ describe('mots interdits', () => {
     expect(trouves).toEqual([])
   })
 })
+
+describe('groupes de véhicules, grille de prix et « compris en atelier » (21/12)', () => {
+  const v = cat.par.vehicules.get(trafic3)
+  const opt = (x) => ({ slug: 'test-opt', nom: 'Test', section: 'accessoires', statut: 'a-valider', montage: 'tous', prixTtc: 100,
+    kits: [], finitions: [], plateformes: [], nonCompatibles: [], dependDe: [], incompatibleAvec: [], variantes: [], grille: [], ...x })
+  it('« Non compatible avec » bloque le produit sur le groupe exclu', () => {
+    const e = etat({ vehicule: trafic3, longueur: `${trafic3}-l0` })
+    expect(R.disponibilite(opt({ nonCompatibles: [v.plateforme] }), e, cat).etat).toBe('bloque')
+    expect(R.disponibilite(opt({ nonCompatibles: ['autre-groupe'] }), e, cat).etat).toBe('ok')
+  })
+  it('« Compris dans la préparation atelier » : bloqué en kit, compris (jamais compté) en atelier', () => {
+    const o = opt({ montage: 'atelier', comprisAtelier: true })
+    expect(R.disponibilite(o, etat({ vehicule: trafic3, montage: 'soi-meme' }), cat).etat).toBe('bloque')
+    expect(R.disponibilite(o, etat({ vehicule: trafic3, montage: 'atelier' }), cat).etat).toBe('inclus')
+  })
+  it('la grille donne le prix du groupe et de la longueur', () => {
+    const lg = v.longueurs.find((l) => l.gabarit === 'long') ?? v.longueurs[0]
+    const o = opt({ prixTtc: null, grille: [
+      { option: 'test-opt', plateforme: v.plateforme, gabarit: lg.gabarit, prix: 329, statut: 'a-valider' },
+      { option: 'test-opt', plateforme: 'autre-groupe', gabarit: 'toutes', prix: 999, statut: 'a-valider' },
+    ] })
+    expect(R.aUnPrix(o)).toBe(true)
+    expect(R.prixOptionBrut(o, etat({ vehicule: trafic3, longueur: lg.slug }), cat)).toBe(329)
+  })
+})

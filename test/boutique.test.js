@@ -274,14 +274,14 @@ describe('page Accessoires', () => {
     haut.dataset.champ = 'compteur-haut'
     racine.prepend(haut)
     creerBoutique({ racine, catalogue: c, document, ...faux() }).rendre()
-    const total = accessoires.length
+    const total = accessoires.filter((o) => o.montage !== 'atelier').length   // réservés à l'atelier : seulement avec la pose cochée (21/12)
     expect(document.querySelector('[data-champ="compteur"]').textContent).toBe(`${total} équipements sur ${total}`)
     expect(haut.textContent).toBe(`${total} équipements`)
   })
   it('pagine par 12, place la tuile après la 6e carte, et filtre', () => {
     const app = creerBoutique({ racine: document.querySelector('[data-boutique]'), catalogue: c, document, ...faux() })
     app.rendre()
-    const total = accessoires.length
+    const total = accessoires.filter((o) => o.montage !== 'atelier').length
     expect(total).toBeGreaterThan(PAR_PAGE)
     expect(visiblesProduits()).toHaveLength(PAR_PAGE)
     expect(document.querySelector('[data-champ="compteur"]').textContent).toBe(`${total} accessoires sur ${total}`)
@@ -321,5 +321,37 @@ describe('page Accessoires', () => {
   it('lit les kits du rail quand la zone cachée n\'en a pas', () => {
     const brut = completerDepuisPage({ kits: [], finitions: [] }, document.querySelector('[data-boutique]'))
     expect(brut.kits.map((k) => k.slug)).toEqual(c.kits.map((k) => k.slug))
+  })
+})
+
+describe('groupes de véhicules, grille de prix et pose atelier (21/12)', () => {
+  const base = (o) => ({ slug: 'p', nom: 'Produit', section: 'accessoires', statut: 'a-valider', montage: 'tous', prixTtc: 100,
+    kits: [], finitions: [], plateformes: [], nonCompatibles: [], dependDe: [], incompatibleAvec: [], variantes: [], grille: [], ...o })
+  const avec = (o) => ({ ...c, options: [o], par: { ...c.par, options: new Map([[o.slug, o]]) } })
+  const fTrafic = () => ({ ...filtresVides(), marque: trafic.marque, vehicule: trafic.slug })
+
+  it('« Non compatible avec » masque le produit pour le groupe exclu, pas pour les autres', () => {
+    const o = base({ nonCompatibles: [trafic.plateforme] })
+    expect(produitVisible(o, fTrafic(), avec(o))).toBe(false)
+    expect(produitVisible(o, { ...filtresVides(), marque: vito.marque, vehicule: vito.slug }, avec(o))).toBe(true)
+    expect(produitVisible(o, filtresVides(), avec(o))).toBe(true)
+  })
+  it('la grille donne le prix complet du groupe et de la longueur, et le plus bas sans véhicule', () => {
+    const l2 = trafic.longueurs.find((l) => l.gabarit === 'long')
+    const o = base({ grille: [
+      { option: 'p', plateforme: trafic.plateforme, gabarit: 'court', prix: 299, statut: 'a-valider' },
+      { option: 'p', plateforme: trafic.plateforme, gabarit: 'long', prix: 329, statut: 'a-valider' },
+      { option: 'p', plateforme: 'autre-groupe', gabarit: 'toutes', prix: 350, statut: 'a-valider' },
+    ] })
+    expect(prixProduit(o, { ...fTrafic(), longueur: l2.slug }, avec(o))).toMatchObject({ montant: 329, exact: true })
+    expect(prixProduit(o, fTrafic(), avec(o))).toMatchObject({ montant: 299, exact: false })
+    expect(prixProduit(o, filtresVides(), avec(o))).toMatchObject({ montant: 299, exact: false })
+  })
+  it('un produit « Atelier uniquement » n\u2019apparaît qu\u2019avec la pose en atelier', () => {
+    const o = base({ montage: 'atelier' })
+    expect(produitVisible(o, filtresVides(), avec(o))).toBe(false)
+    expect(produitVisible(o, { ...filtresVides(), pose: true }, avec(o))).toBe(true)
+    const libre = base({ slug: 'q' })
+    expect(produitVisible(libre, { ...filtresVides(), pose: true }, avec(libre))).toBe(true)
   })
 })

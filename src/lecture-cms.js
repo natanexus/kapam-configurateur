@@ -14,9 +14,9 @@ const STATUTS = { 'À valider Willy': 'a-valider', 'Validé': 'valide', 'Retiré
 const MONTAGES = { 'Tous montages': 'tous', 'Atelier uniquement': 'atelier', 'Imposé en atelier': 'impose', 'Inclus en atelier': 'inclus' }
 const TYPES = { 'Choix unique': 'choix', 'Cases cumulables': 'cases', 'Palier de prix': 'palier' }
 const NOMBRES = new Set(['remise', 'remiseFinition', 'ordre', 'prix', 'prixTtc', 'prixL2', 'prixBest', 'prixBestL2', 'prixVwT5', 'min', 'max', 'supplement'])
-const COLLECTIONS = ['marques', 'plateformes', 'groupes', 'kits', 'finitions', 'vehicules', 'longueurs', 'grille', 'options', 'variantes', 'nuanciers', 'decors']
+const COLLECTIONS = ['marques', 'plateformes', 'groupes', 'kits', 'finitions', 'vehicules', 'longueurs', 'grille', 'grille-options', 'options', 'variantes', 'nuanciers', 'decors']
 /** Clé du catalogue brut quand elle diffère de data-item (cat.nuanciers est déjà pris par les nuanciers assemblés). */
-const CLES = { nuanciers: 'gammesNuanciers' }
+const CLES = { nuanciers: 'gammesNuanciers', 'grille-options': 'grilleOptions' }
 
 export const nombre = (s) => {
   if (s == null || String(s).trim() === '') return null
@@ -62,6 +62,9 @@ function lireItem(el) {
   // Interrupteur « Par défaut » des décors (15/12) : repère rendu seulement quand il est activé.
   const defaut = el.querySelector(':scope > [data-champ="defaut"]')
   if (defaut) o.defaut = !defaut.classList.contains('w-condition-invisible')
+  // Interrupteur « Compris dans la préparation atelier » des options (21/12) : même principe.
+  const compris = el.querySelector(':scope > [data-champ="compris-atelier"]')
+  if (compris) o.comprisAtelier = !compris.classList.contains('w-condition-invisible')
   for (const liste of el.querySelectorAll(':scope > [data-refs]')) {
     o[liste.dataset.refs] = [...liste.querySelectorAll('[data-ref]')].map((r) => vide(r.dataset.ref)).filter(Boolean)
   }
