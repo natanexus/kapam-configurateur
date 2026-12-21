@@ -7,14 +7,14 @@
 import * as R from '../regles.js'
 import { euros, eurosOu, pluriel, recapTexte } from '../format.js'
 import { creerCapture } from './capture.js'
-import { TEXTES, SECTION_SERVICES, SLUG_BICOLORE, TEINTES_FINITION } from '../config.js'
+import { TEXTES, SECTION_SERVICES, SLUG_BICOLORE, TEINTES_FINITION, IMAGE_ATELIER } from '../config.js'
 import { slugifier } from '../catalogue.js'
 import { coder } from './partage.js'
 import {
   ETAPES, GROUPES, SOUS_SECTIONS, SOUS_AUTRES, ONGLET_ID, ONGLET_DE_SECTION, CHOIX_EXCLUSIFS, PACKS,
   FORMULES, ATOUTS_ATELIER, REASSURANCE, LIB_MONTAGE, LIB_MONTAGE_COURT, SYNONYMES,
   EXEMPLES, EXEMPLES_ACTIFS, ICONES_EXEMPLES, KITS_INFO, LIGNES_COMPARATIF, SUGGESTIONS_KIT, AUTONOMIE, RECOMMANDES, COMPOSITION_KIT, INCLUS_COMMUN,
-  IMAGE_MONTAGE, DEMANDE_LONGUEUR } from './config.js'
+  DEMANDE_LONGUEUR } from './config.js'
 import { LEXIQUE, poserLexique } from './lexique.js'
 import { imprimerRecap } from './impression.js'
 import { idDe as id3d } from './scene3d.js'
@@ -1433,7 +1433,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     etat = R.nettoyer(etat, cat)
     const d = R.devis(etat, cat)
     etat.resume = d.lignes.length ? { recap: recapTexte(d), total: d.total, vehicule: v() ? nomVehicule(v()) : null,
-      devis: resumePourListe(d, { vehicule: v() ? nomVehicule(v()) : null, image: R.kit(etat, cat)?.visuel ?? null, imageMontage: R.optMontage(cat)?.visuel || IMAGE_MONTAGE }) } : null
+      devis: resumePourListe(d, { vehicule: v() ? nomVehicule(v()) : null, image: R.kit(etat, cat)?.visuel ?? null, imageMontage: R.optMontage(cat)?.visuel || IMAGE_ATELIER }) } : null
     if (!recu) sauver(etat)                                     // un état reçu d'un autre onglet n'est pas réécrit : sinon deux onglets se répondent sans fin
     const focus = cleFocus(doc.activeElement)
     rendreEtapes(); rendre11(); rendre12(); rendre21(d); rendre31(d); rendreBarre(d); rendreVolet()

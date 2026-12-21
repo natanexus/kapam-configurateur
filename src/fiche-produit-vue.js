@@ -330,12 +330,12 @@ export function creerFicheProduit({ document: doc = document, catalogue: c, stoc
       if (bloque) { delete bouton.dataset.devisAjouter; bouton.dataset.devisAjouterBloque = idBouton }
       else {
         bouton.dataset.devisAjouter = el.id
-        Object.assign(bouton.dataset, { nom: el.nom, prix: num(el.prix) ? String(remise(el.prix)) : '', detail: el.detail, vehicules: el.vehicules.join(',') })
+        Object.assign(bouton.dataset, { nom: el.nom, prix: num(el.prix) ? String(remise(el.prix)) : '', detail: el.detail ? el.detail[0].toUpperCase() + el.detail.slice(1) : '', vehicules: el.vehicules.join(',') })
         if (el.image) bouton.dataset.image = el.image
       }
     }
     ajoute.hidden = etat === 'non-compatible'
-    ajoute.textContent = 'Ajouté avec : ' + ([el.detail, d.vehicule && !v ? 'véhicule à préciser' : null].filter(Boolean).join(' · ') || o.nom)
+    ajoute.textContent = 'Ajouté avec : ' + (el.detail || o.nom)
     secondaire.hidden = etat !== 'non-compatible'
     lienAtelier.hidden = true
     if (v && etat === 'non-compatible') {

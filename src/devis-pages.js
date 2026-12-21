@@ -2,6 +2,7 @@
  *   carte d'accessoire  [data-carte="produit"] data-produit data-nom, avec un bouton [data-devis-ajouter] sans valeur ;
  *   fiche kit           [data-fiche="kit"] data-slug : le formulaire (finition, tissu) et la case [data-montage="atelier"].
  * Les prix repris sont ceux que la page affiche au moment du clic : indicatifs, jamais calculés ici. */
+import { IMAGE_ATELIER } from './config.js'
 
 const texte = (el) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim()
 
@@ -78,7 +79,7 @@ export const idMontage = (slug) => `montage:${slug}`
 /** La pose en atelier d'un kit, telle qu'elle entre dans la liste. */
 export function elementMontage(fiche, paliers, win = null, url = null) {
   const slug = fiche.dataset.slug || ''
-  return { id: idMontage(slug), nom: 'Montage en atelier Kapam', detail: `Pour le ${texte(fiche.querySelector('h1'))}`, prix: prixPose(prixDeFiche(fiche, win), paliers), image: image(fiche.querySelector('img')), url }
+  return { id: idMontage(slug), nom: 'Montage en atelier Kapam', detail: `Pour le ${texte(fiche.querySelector('h1'))}`, prix: prixPose(prixDeFiche(fiche, win), paliers), image: IMAGE_ATELIER, url }
 }
 
 /** Éléments d'une fiche kit : le kit, puis la pose en atelier si la case est cochée. */

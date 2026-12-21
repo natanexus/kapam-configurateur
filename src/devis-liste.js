@@ -2,7 +2,7 @@
  * Deux sources : la configuration du configurateur (kapam.config.v1, écrite par etat.js)
  * et les éléments ajoutés depuis les autres pages (kapam.devis.v1, écrit ici). Rien n'est vendu en ligne :
  * la liste sert à préparer une demande de devis. */
-import { CLE_STOCKAGE, DUREE_STOCKAGE_JOURS, TEXTES } from './config.js'
+import { CLE_STOCKAGE, DUREE_STOCKAGE_JOURS, IMAGE_ATELIER, TEXTES } from './config.js'
 import { charger as chargerConfiguration, sauver as sauverConfiguration, effacer as effacerConfiguration } from './etat.js'
 import { euros } from './format.js'
 import { etatVide } from './regles.js'
@@ -24,7 +24,8 @@ export function chargerElements(maintenant = Date.now()) {
     if (!brut) return []
     const { elements, maj } = JSON.parse(brut)
     if (!Array.isArray(elements) || !maj || maintenant - maj > DUREE_STOCKAGE_JOURS * 86400e3) return []
-    return elements.filter((x) => x && x.id && x.nom)
+    // Les lignes de montage enregistrées avant le 21/12 portaient la photo du kit : on leur donne celle de l'atelier.
+    return elements.filter((x) => x && x.id && x.nom).map((x) => (String(x.id).startsWith('montage:') ? { ...x, image: IMAGE_ATELIER } : x))
   } catch {
     return []
   }

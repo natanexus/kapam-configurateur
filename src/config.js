@@ -5,6 +5,8 @@ export const SLUG_MONTAGE = 'montage-atelier'
 export const SLUG_VASP = 'homologation-vasp'
 export const SLUG_BICOLORE = 'mobilier-bicolore'
 export const SLUG_DECO_SOL = 'decoration-plancher'
+/** Vignette de la ligne « Montage en atelier Kapam » dans Mon devis : un artisan pose un meuble (page Kit posé en atelier, validée par Thomas le 21/12). */
+export const IMAGE_ATELIER = 'https://cdn.prod.website-files.com/6ac3519e411de703f70bb579/6b1fab7f0926064530ab154d_kapam-artisan-pose-meuble-haut-p-500.jpg'
 
 /** Plateforme dont le prix « Prix VW T5-T6 » s'applique. */
 export const PLATEFORME_VW_T5 = 'vw-t5'

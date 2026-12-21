@@ -200,13 +200,17 @@ export function nuancierDe(o, c, s) {
 export function elementDevis(o, c, s, url = null) {
   const v = besoinVehicule(o, c) ? (c.par.vehicules.get(s.vehicule) ?? null) : null
   const morceaux = [], cle = [o.slug]
+  // Ce que le visiteur n'a pas encore choisi est écrit en clair : le devis le complétera.
   if (v) {
     const l = liste(v.longueurs).find((x) => x.slug === s.longueur)
     morceaux.push(nomCourt(v, c) + (l && dependLongueur(o) ? ` ${l.etiquette}` : ''))
-  }
+    if (!l && dependLongueur(o) && liste(v.longueurs).length > 1) morceaux.push('longueur à préciser')
+  } else if (besoinVehicule(o, c)) morceaux.push('véhicule à préciser')
   if (aFinition(o)) { morceaux.push(s.finition === 'best' ? 'Best' : 'Soft'); cle.push(s.finition) }
   const decor = liste(c.decors).find((d) => d.slug === s.decor)
-  if (decor && nuancierDe(o, c, s)) { morceaux.push(decor.nom); cle.push(decor.slug) }
+  const nuancier = nuancierDe(o, c, s)
+  if (decor && nuancier) { morceaux.push(decor.nom); cle.push(decor.slug) }
+  else if (nuancier) morceaux.push(NUANCIER_PRODUIT[o.slug] === 'Sol' ? 'décor à choisir' : 'coloris à choisir')
   const ligne = liste(o.grille).find((x) => x.slug === s.ligne)
   if (ligne && choixDisponibles(o, c, s).lignes.length) { morceaux.push(ligne.libelle); cle.push(ligne.slug) }
   const version = liste(o.variantes).find((x) => x.slug === s.version)

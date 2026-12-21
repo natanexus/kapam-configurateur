@@ -1023,13 +1023,13 @@ describe('retours mobile du 15/12 (14 h)', () => {
   })
 
   it('« Mon devis » : la ligne « Kapam monte à l\'atelier » a une vignette même sans visuel dans le CMS', async () => {
-    const { IMAGE_MONTAGE } = await import('../src/v11/config.js')
+    const { IMAGE_ATELIER } = await import('../src/config.js')
     kitEtFinition()
     app.modifier((e) => { e.montage = 'atelier' })
     const m = app.etat().resume?.devis?.montage
     expect(m).toBeTruthy()
-    expect(m.image).toBe(R.optMontage(cat)?.visuel || IMAGE_MONTAGE)
-    expect(IMAGE_MONTAGE.startsWith('data:image/svg+xml,')).toBe(true)
+    expect(m.image).toBe(R.optMontage(cat)?.visuel || IMAGE_ATELIER)
+    expect(IMAGE_ATELIER.startsWith('https://')).toBe(true)
   })
 
   it('viewport-fit=cover posé une seule fois sur la balise viewport', async () => {

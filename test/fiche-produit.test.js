@@ -114,7 +114,7 @@ describe('Mon devis', () => {
     expect(el.vehicules).toEqual(['Renault Trafic 3 · 2014+'])
   })
   it('pose atelier mentionnée', () => {
-    expect(elementDevis(o('habillage'), c, completerChoix(o('habillage'), c, {})).detail).toBe('pose en atelier')
+    expect(elementDevis(o('habillage'), c, completerChoix(o('habillage'), c, {})).detail).toBe('véhicule à préciser · pose en atelier')
   })
 })
 
@@ -232,6 +232,13 @@ describe('rendu de la fiche', () => {
     expect(memo['kapam.compat.longueur']).toEqual({ vehicule: 'trafic-3', longueur: 'trafic-l2' })
   })
 
+  it('longueur pas encore choisie : écrite en clair dans le devis', () => {
+    memo[CLE_CHOIX] = { m: 'Renault', v: 'Trafic 3', a: '2014+' }
+    page('plancher')
+    creerFicheProduit({ document, catalogue: c, stockage: stockage() })
+    expect(document.querySelector('.button-primary').dataset.detail).toMatch(/longueur à préciser/)
+  })
+
   it('finition Best : nuancier puis coloris dans le détail', () => {
     page('plancher')
     creerFicheProduit({ document, catalogue: c, stockage: stockage() })
@@ -240,8 +247,8 @@ describe('rendu de la fiche', () => {
     document.querySelector('[data-fp-gamme="premium"]').click()
     document.querySelector('[data-fp-decor="noir"]').click()
     expect(document.querySelector('[data-champ="prix"]').textContent).toBe('339\u00a0€')
-    expect(document.querySelector('.button-primary').dataset.detail).toBe('Best · Noir')
-    expect(document.querySelector('.kp-fp_ajoute').textContent).toBe('Ajouté avec : Best · Noir · véhicule à préciser')
+    expect(document.querySelector('.button-primary').dataset.detail).toBe('Véhicule à préciser · Best · Noir')
+    expect(document.querySelector('.kp-fp_ajoute').textContent).toBe('Ajouté avec : véhicule à préciser · Best · Noir')
   })
 
   it('remise du CMS appliquée au prix recalculé, ancien prix barré', () => {
