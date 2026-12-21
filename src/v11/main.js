@@ -71,7 +71,21 @@ async function demarrer() {
   nuanciers()
   const scene3d = brancherScene3d({ document, racine, catalogue, app })
   brancherOnglets({ document, racine })
+  suivreBarre(racine)
   window.kapamConfigurateur = { app, catalogue, scene3d }
+}
+
+/**
+ * Hauteur réelle de la barre du bas (prix et boutons, fixée en bas de la colonne de droite) dans --cfg-barre-h :
+ * la colonne réserve cette place sous son dernier groupe, sinon le « Récapitulatif » restait caché (Thomas, 21/12).
+ */
+export function suivreBarre(racine, win = globalThis) {
+  const barre = racine.querySelector('.cfg_barre')
+  if (!barre) return
+  const poser = () => racine.style.setProperty('--cfg-barre-h', `${Math.ceil(barre.getBoundingClientRect().height)}px`)
+  poser()
+  if (win.ResizeObserver) new win.ResizeObserver(poser).observe(barre)
+  else win.addEventListener?.('resize', poser)
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer)

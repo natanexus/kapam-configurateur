@@ -32,7 +32,14 @@ export const CSS_V11 = `
 [data-config="v11"] .cfg-lib-court{display:none}
 /* Ordinateur (15/12, piste 3B) : la barre devient le pied de la colonne de droite, la 3D prend toute la hauteur */
 @media screen and (min-width:992px){
-  [data-config="v11"] .cfg_app{padding-bottom:10.5rem}
+  /* 21/12 : la racine EST .cfg_app (l'ancien sélecteur « [data-config] .cfg_app » ne la visait pas : 86 px de Webflow
+     contre 150 px de barre, le dernier groupe passait dessous). La place de la barre est réservée en bas de la colonne
+     de droite, à sa hauteur réelle (--cfg-barre-h, main.js), et la 3D descend jusqu'en bas. */
+  [data-config="v11"].cfg_app{padding-bottom:0}
+  [data-config="v11"] .cfg_panneau{padding-bottom:calc(var(--cfg-barre-h,10.5rem) + 1.5rem)}
+  /* Les 7 onglets tiennent sur la largeur de la colonne (« Récap » était coupé, Thomas 21/12) ; au-delà, défilement. */
+  [data-config="v11"] .cfg_onglets{justify-content:space-between;gap:2px}
+  [data-config="v11"] .cfg_onglet{padding-left:5px;padding-right:5px}
   [data-config="v11"] .cfg_visuel{height:calc(100vh - 4rem)}
   [data-config="v11"] .cfg_barre{left:auto;width:33.75rem;max-width:100%;box-sizing:border-box;padding:1rem 2rem 1.25rem;box-shadow:0 -6px 16px rgba(12,10,9,.05)}
   [data-config="v11"] .cfg_barre-dedans{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"infos infos" "prec suiv";column-gap:.5rem;row-gap:.875rem}
