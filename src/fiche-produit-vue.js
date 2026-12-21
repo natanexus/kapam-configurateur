@@ -324,7 +324,7 @@ export function creerFicheProduit({ document: doc = document, catalogue: c, stoc
       if (bloque) { delete bouton.dataset.devisAjouter; bouton.dataset.devisAjouterBloque = idBouton }
       else {
         bouton.dataset.devisAjouter = el.id
-        Object.assign(bouton.dataset, { nom: el.nom, prix: num(el.prix) ? String(remise(el.prix)) : '', detail: el.detail ? el.detail[0].toUpperCase() + el.detail.slice(1) : '', vehicules: el.vehicules.join(',') })
+        Object.assign(bouton.dataset, { nom: el.nom, prix: num(el.prix) ? String(remise(el.prix)) : '', detail: el.detail ? el.detail[0].toUpperCase() + el.detail.slice(1) : '', vehicules: el.vehicules.join(','), produit: el.produit, choix: JSON.stringify(el.choix), besoinVehicule: el.besoinVehicule ? 'oui' : '' })
         if (el.image) bouton.dataset.image = el.image
       }
     }

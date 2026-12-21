@@ -269,3 +269,49 @@ describe('rendu de la fiche', () => {
     expect(document.querySelector('[data-champ="kits"]').textContent).toBe('Tous les kits')
   })
 })
+
+describe('Mon devis : un seul véhicule (21/12)', async () => {
+  const { analyser, appliquerVehicule, vehiculeDuNom, longueurDuNom, choixDepuisId } = await import('../src/devis-vehicule.js')
+  const v = (s) => c.par.vehicules.get(s)
+  const el = (slug, s) => ({ ...elementDevis(o(slug), c, completerChoix(o(slug), c, s)), quantite: 1 })
+
+  it('analyse : deux véhicules → choix ; un véhicule et des lignes à préciser → appliquer ; sinon rien', () => {
+    const trafic = el('aerateurs', { vehicule: 'trafic-3' }), jumpy = el('aerateurs', { vehicule: 'jumpy-3' }), libre = el('aerateurs', {})
+    expect(analyser([trafic, jumpy]).cas).toBe('plusieurs')
+    expect(analyser([trafic, jumpy]).candidats.map((x) => x.nom)).toEqual(['Renault Trafic 3', 'Citroën Jumpy 3'])
+    expect(analyser([trafic, libre])).toMatchObject({ cas: 'appliquer', n: 1, candidat: { nom: 'Renault Trafic 3' } })
+    expect(analyser([libre], null, 'Renault Trafic 3')).toMatchObject({ cas: 'appliquer', candidat: { memo: true } })
+    expect(analyser([trafic])).toBeNull()
+    expect(analyser([libre])).toBeNull()
+    expect(analyser([{ id: 'vieux', nom: 'x', detail: 'Véhicule à préciser' }, trafic]).cas).toBe('appliquer')     // ligne d'avant le 21/12
+  })
+
+  it('appliquer : prix recalculé, détail et véhicule à jour, incompatibles signalés, doublons fusionnés', () => {
+    const libre = el('aerateurs', {}), jumpy = el('aerateurs', { vehicule: 'jumpy-3' }), water = el('water', {}), prise = el('prise-ext', {})
+    const r = appliquerVehicule([libre, jumpy, water, prise], c, v('trafic-3'), 'trafic-l1')
+    const aer = r.filter((x) => x.produit === 'aerateurs')
+    expect(aer).toHaveLength(1)                                              // les deux aérateurs deviennent la même ligne
+    expect(aer[0]).toMatchObject({ prix: 125, quantite: 2 })
+    expect(aer[0].detail).toMatch(/^Renault Trafic 3/)
+    expect(aer[0].choix.vehicule).toBe('trafic-3')
+    expect(r.find((x) => x.id.startsWith('water')).incompatible).toBe('Renault Trafic 3')
+    expect(r.find((x) => x.produit === 'prise-ext')).toEqual(prise)          // ne dépend pas du véhicule : inchangé
+    const deux = appliquerVehicule([libre, el('aerateurs', { vehicule: 'jumpy-3' })], c, v('trafic-3'))
+    expect(deux).toHaveLength(1)
+    expect(deux[0].quantite).toBe(2)
+  })
+
+  it('longueur : prise dans le nom, sinon à préciser', () => {
+    expect(vehiculeDuNom(c, 'Renault Trafic 3 · 2014+').slug).toBe('trafic-3')
+    expect(vehiculeDuNom(c, 'Renault Trafic 3 L2').slug).toBe('trafic-3')
+    expect(longueurDuNom(v('trafic-3'), 'Renault Trafic 3 L2')).toBe('trafic-l2')
+    expect(longueurDuNom(v('trafic-3'), 'Renault Trafic 3')).toBeNull()
+    const r = appliquerVehicule([el('plancher', {})], c, v('trafic-3'), null)
+    expect(r[0].detail).toMatch(/longueur à préciser/)
+  })
+
+  it('ligne sans choix enregistrés : retrouvés dans son identifiant', () => {
+    const x = el('prise-ext', { version: 'pe-chargeur' })
+    expect(choixDepuisId({ id: x.id }, o('prise-ext'), c).version).toBe('pe-chargeur')
+  })
+})

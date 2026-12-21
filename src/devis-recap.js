@@ -16,6 +16,8 @@ import { TEXTES } from './config.js'
 import { euros } from './format.js'
 import { totalDevis, elementDuBouton } from './devis-liste.js'
 import { elementDeCarte, elementsDeFiche, elementMontage, idMontage, paliersDepuis, prixPose, prixDeFiche, separerGroupes } from './devis-pages.js'
+import { analyser } from './devis-vehicule-analyse.js'
+import { stockageSession, CLE_COMPAT, CLE_LONGUEUR } from './stockage-session.js'
 
 export const SELECTEUR_NAV = '#btn-nav-devis-number'
 export const CLASSE_REMPLI = 'devis-rempli'
@@ -75,7 +77,14 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
     const moins = $('[data-action="moins"]', el)
     if (moins) moins.setAttribute('aria-disabled', String((l.quantite ?? 1) <= 1))
     $('[data-action="retirer"]', el)?.setAttribute('aria-label', `Retirer « ${l.titre} » de mon devis`)
-    montrer($('[data-bloc="alerte"]', el), !!l.incompatible)
+    const alerte = $('[data-bloc="alerte"]', el)
+    montrer(alerte, !!l.incompatible)
+    if (alerte && typeof l.incompatible === 'string') {
+      const p = $$('p, div', alerte).filter((x) => !x.children.length && x.textContent.trim()).at(-1)
+      if (p) p.textContent = l.incompatible === 'configuration'
+        ? 'Cette configuration a été faite pour un autre véhicule. Modifiez-la dans le configurateur.'
+        : `Cet élément n’est pas prévu pour votre ${l.incompatible}. Retirez-le ou choisissez-en un autre.`
+    }
     return el
   }
 
@@ -86,9 +95,51 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
     if (!racine) return
     texte(racine, 'nombre', String(lignes.length))
     if (zone && gabarit) zone.replaceChildren(...lignes.map((l, i) => ligne(l, i === 0)))
+    rendreVehicule()
     const t = totalDevis(lignes)
     texte(racine, 'total', euros(t.total) + (t.incomplet ? ' (incomplet)' : ''))
     if (!lignes.length && ouvert()) fermer()
+  }
+
+  /* ---- un seul véhicule pour tout le devis (21/12) ---- */
+  const session = stockageSession(doc.defaultView)
+  let bandeau = null, calcul = false
+  function rendreVehicule() {
+    if (!zone) return
+    const etat = liste.configuration?.()
+    const conf = etat?.resume?.vehicule ? { nom: etat.resume.vehicule } : null
+    const a = liste.elements ? analyser(liste.elements(), conf, session.lire(CLE_COMPAT), liste.retenu?.()) : null
+    if (!a) { bandeau?.remove(); bandeau = null; return }
+    if (!bandeau) {
+      bandeau = doc.createElement('div'); bandeau.className = 'kp-dv'; bandeau.dataset.bloc = 'vehicule-devis'
+      poserStylesVehicule(doc)
+    }
+    const b = (c) => `<button type="button" class="kp-dv_btn" data-action="vehicule-devis" data-nom="${ech(c.nom)}"${calcul ? ' disabled' : ''}>${ech(c.nom)}</button>`
+    bandeau.innerHTML = a.cas === 'plusieurs'
+      ? `<p class="kp-dv_titre">Votre devis mélange ${a.candidats.length > 2 ? 'plusieurs' : 'deux'} véhicules.</p><p class="kp-dv_texte">Lequel est le vôtre ? Les prix seront recalculés pour lui.</p><div class="kp-dv_choix">${a.candidats.map(b).join('')}</div>`
+      : `<p class="kp-dv_titre">${a.n > 1 ? `${a.n} éléments attendent` : 'Un élément attend'} votre véhicule.</p><p class="kp-dv_texte">Les calculer pour votre ${ech(a.candidat.nom)} ?</p><div class="kp-dv_choix"><button type="button" class="kp-dv_btn est-plein" data-action="vehicule-devis" data-nom="${ech(a.candidat.nom)}"${calcul ? ' disabled' : ''}>${calcul ? 'Calcul en cours…' : 'Appliquer à tout le devis'}</button></div>`
+    if (bandeau.parentElement !== zone.parentElement) zone.before(bandeau)
+  }
+  async function appliquer(nom) {
+    if (calcul) return
+    calcul = true; rendreVehicule()
+    try {
+      // Le recalcul et ses grilles ne se chargent qu'ici : rien de plus sur les pages tant qu'on ne s'en sert pas.
+      const { appliquerVehicule, chargerCatalogue, longueurDuNom, memoriserVehicule, vehiculeDuNom } = await import('./devis-vehicule.js')
+      const c = await chargerCatalogue(doc.defaultView)
+      const v = vehiculeDuNom(c, nom)
+      if (!v) throw new Error(`véhicule introuvable : ${nom}`)
+      const memo = session.lire(CLE_LONGUEUR)
+      const longueur = longueurDuNom(v, nom) ?? (memo?.vehicule === v.slug ? memo.longueur : null)
+        ?? liste.elements().map((x) => x.choix?.vehicule === v.slug ? x.choix.longueur : null).find(Boolean) ?? null
+      liste.remplacer(appliquerVehicule(liste.elements(), c, v, longueur))
+      memoriserVehicule(session, v, c, longueur)
+      liste.retenir({ nom })
+    } catch (err) {
+      console.warn('Mon devis, véhicule :', err)
+    } finally {
+      calcul = false; rendre()
+    }
   }
 
   function ouvrir(source = null) {
@@ -205,6 +256,7 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
       case 'plus': ev.preventDefault(); if (cle) liste.quantifier(cle.slice(8), quantite() + 1); break
       case 'envoyer': { ev.preventDefault(); const recap = liste.recap(); fermer(); envoyer(recap); break }
       case 'fermer-info': ev.preventDefault(); montrerInfo(false); break
+      case 'vehicule-devis': ev.preventDefault(); appliquer(t.dataset.nom); break
       case 'modifier': if (surPageConfigurateur) { ev.preventDefault(); fermer() } break
       default:
     }
@@ -219,6 +271,23 @@ export function creerRecap({ document: doc, liste, envoyer = () => {}, surPageCo
   const detruire = () => { doc.defaultView?.removeEventListener('click', surClic, true); doc.defaultView?.removeEventListener('submit', surEnvoi, true); doc.removeEventListener('keydown', surTouche); desabonner() }
 
   return { rendre, ouvrir, fermer, ouvert, detruire }
+}
+
+const ech = (t) => String(t ?? '').replace(/[&<>"']/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]))
+
+/** Bandeau « un seul véhicule » : mêmes rayons et couleurs que l'encart d'information du panneau. */
+function poserStylesVehicule(doc) {
+  if (doc.getElementById('kp-dv-styles')) return
+  const s = doc.createElement('style'); s.id = 'kp-dv-styles'
+  s.textContent = `.kp-dv{background:#f5f4ef;border-radius:12px;padding:16px;margin:0 0 16px;display:flex;flex-direction:column;gap:6px}
+.kp-dv_titre{margin:0;font-weight:600;font-size:15px;line-height:1.35;color:#0c0a09}
+.kp-dv_texte{margin:0;font-size:14px;line-height:1.4;color:#57534e}
+.kp-dv_choix{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.kp-dv_btn{font:inherit;font-size:14px;line-height:1;padding:10px 14px;border-radius:999px;border:1px solid #0c0a09;background:#fff;color:#0c0a09;cursor:pointer;min-height:40px}
+.kp-dv_btn.est-plein{background:#0c0a09;color:#fff}
+.kp-dv_btn:hover{background:#0c0a09;color:#fff}
+.kp-dv_btn[disabled]{opacity:.5;cursor:default}`
+  doc.head.append(s)
 }
 
 /** Joint le récapitulatif au formulaire du drawer « Demander un devis » (#devis-drawer) et l'ouvre. */

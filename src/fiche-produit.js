@@ -25,14 +25,13 @@
 import { compatiblePlateforme, lignesPrixOption } from './catalogue.js'
 import { num, prixOptionBrut, versionsChoix, versionsCases } from './regles.js'
 import { euros } from './format.js'
+import { CLE_CHOIX, CLE_COMPAT, CLE_LONGUEUR } from './stockage-session.js'
+export { CLE_CHOIX, CLE_COMPAT, CLE_LONGUEUR }
 
 /** Nuancier propre à un produit, en plus du stratifié des produits Best. Valeur = table de Config · Nuanciers. */
 export const NUANCIER_PRODUIT = { 'decoration-plancher': 'Sol' }
 export const TABLE_STRATIFIE = 'Stratifié'
 
-export const CLE_CHOIX = 'kapam.compat.choix'           // { m: marque, v: modèle, a: années }, partagé avec les fiches kit
-export const CLE_COMPAT = 'kapam.compat.vehicule'       // « Renault Trafic 3 », partagé avec les landings
-export const CLE_LONGUEUR = 'kapam.compat.longueur'     // { vehicule: slug, longueur: slug }
 
 const liste = (x) => (Array.isArray(x) ? x : [])
 const vivant = (x) => x && x.statut !== 'retire' && x.statut !== 'a-creer'
@@ -219,7 +218,10 @@ export function elementDevis(o, c, s, url = null) {
   if (v) cle.push(v.slug)
   if (o.montage === 'atelier') morceaux.push('pose en atelier')
   const { montant } = prixFiche(o, c, s)
-  return { id: cle.join('|'), nom: o.nom, detail: morceaux.join(' · '), prix: montant, image: o.visuel ?? null, url, vehicules: v ? [nomVehicule(v, c)] : [] }
+  // `choix`, `produit`, `besoinVehicule` : de quoi recalculer la ligne si le visiteur change de véhicule dans « Mon devis ».
+  const choix = { vehicule: v?.slug ?? null, longueur: v ? s.longueur ?? null : null, finition: s.finition ?? null, decor: s.decor ?? null, ligne: s.ligne ?? null, version: s.version ?? null, cases: liste(s.cases) }
+  return { id: cle.join('|'), nom: o.nom, detail: morceaux.join(' · '), prix: montant, image: o.visuel ?? null, url, vehicules: v ? [nomVehicule(v, c)] : [],
+    produit: o.slug, choix, besoinVehicule: besoinVehicule(o, c) }
 }
 
 /* -------------------------------------------------------- recommandations --- */

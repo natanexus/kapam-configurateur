@@ -53,6 +53,14 @@ export function choixDuScript(win) {
   } catch { return null }
 }
 
+/** Choix bruts du script de la fiche, pour recalculer le kit si le véhicule change dans « Mon devis ». */
+export function choixKit(slug, win) {
+  try {
+    const c = win?.kapamFiche?.choix?.()
+    return { kit: slug, finition: c?.finition ? String(c.finition).toLowerCase() : null, literie: c?.tissu?.id ?? null, stratifie: c?.stratifie?.id ?? null }
+  } catch { return { kit: slug } }
+}
+
 /** Prix affiché sur la fiche, à jour des choix. */
 export function prixDeFiche(fiche, win = null) {
   return choixDuScript(win)?.prix
@@ -79,7 +87,7 @@ export const idMontage = (slug) => `montage:${slug}`
 /** La pose en atelier d'un kit, telle qu'elle entre dans la liste. */
 export function elementMontage(fiche, paliers, win = null, url = null) {
   const slug = fiche.dataset.slug || ''
-  return { id: idMontage(slug), nom: 'Montage en atelier Kapam', detail: `Pour le ${texte(fiche.querySelector('h1'))}`, prix: prixPose(prixDeFiche(fiche, win), paliers), image: IMAGE_ATELIER, url }
+  return { id: idMontage(slug), nom: 'Montage en atelier Kapam', detail: `Pour le ${texte(fiche.querySelector('h1'))}`, prix: prixPose(prixDeFiche(fiche, win), paliers), image: IMAGE_ATELIER, url, produit: 'montage', choix: { kit: slug } }
 }
 
 /** Éléments d'une fiche kit : le kit, puis la pose en atelier si la case est cochée. */
@@ -92,6 +100,7 @@ export function elementsDeFiche(fiche, url = null, { paliers = null, win = null 
     nom,
     detail: choix.map((x) => (x.nom ? `${x.nom} ${x.valeur}` : x.valeur)).join(' · ') || null,
     prix: prixDeFiche(fiche, win), image: image(fiche.querySelector('img')), url,
+    produit: 'kit', choix: choixKit(slug, win), besoinVehicule: true,
   }]
   const pose = fiche.querySelector('[data-montage="atelier"]')
   if (pose?.getAttribute('aria-pressed') === 'true') elements.push(elementMontage(fiche, paliers, win, url))

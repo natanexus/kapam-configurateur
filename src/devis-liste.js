@@ -8,6 +8,12 @@ import { euros } from './format.js'
 import { etatVide } from './regles.js'
 
 export const CLE_LISTE = 'kapam.devis.v1'
+/** Véhicule retenu pour tout le devis dans le panneau : { nom } (devis-vehicule.js). */
+export const CLE_RETENU = 'kapam.devis.vehicule'
+
+export function chargerRetenu() { try { return JSON.parse(stockage()?.getItem(CLE_RETENU) ?? 'null') } catch { return null } }
+export function sauverRetenu(x) { try { if (x) stockage()?.setItem(CLE_RETENU, JSON.stringify(x)); else stockage()?.removeItem(CLE_RETENU) } catch { /* indisponible */ } }
+const cleNom = (nom) => String(nom ?? '').split('·')[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
 /** Émis sur window à chaque changement fait dans cet onglet (l'événement « storage » ne vient que des autres onglets). */
 export const EVENEMENT = 'kapam:devis'
 
@@ -48,6 +54,9 @@ export function ajouter(elements, x) {
   return [...elements, {
     id, nom, detail: x.detail || null, prix: nombre(x.prix), image: x.image || null, url: x.url || null,
     vehicules: Array.isArray(x.vehicules) && x.vehicules.length ? x.vehicules : null, quantite: 1,
+    // De quoi recalculer la ligne pour un autre véhicule (devis-vehicule.js).
+    ...(x.produit ? { produit: String(x.produit) } : {}), ...(x.choix && typeof x.choix === 'object' ? { choix: x.choix } : {}),
+    ...(x.besoinVehicule ? { besoinVehicule: true } : {}),
   }]
 }
 
@@ -64,6 +73,8 @@ export function elementDuBouton(b) {
     id: d.devisAjouter, nom: d.nom, detail: d.detail, prix: Number.isFinite(prix) ? prix : null, image: d.image,
     url: d.url || (b.getAttribute('href') && b.getAttribute('href') !== '#' ? b.getAttribute('href') : null),
     vehicules: (d.vehicules ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    produit: d.produit || null, choix: (() => { try { return d.choix ? JSON.parse(d.choix) : null } catch { return null } })(),
+    besoinVehicule: d.besoinVehicule === 'oui',
   }
 }
 
@@ -84,14 +95,19 @@ export function lignesConfiguration(etat) {
 }
 
 /** Toutes les lignes de « Mon devis », dans l'ordre d'affichage. */
-export function lignesDevis(etat, elements) {
+export function lignesDevis(etat, elements, retenu = null) {
+  // Configuration faite pour un autre véhicule que celui retenu dans le panneau : alerte sur ses lignes.
+  const autre = retenu?.nom && etat?.resume?.vehicule && !cleNom(etat.resume.vehicule).startsWith(cleNom(retenu.nom)) ? 'configuration' : null
   const vehicule = etat?.resume ? etat.vehicule : null
+  // data-vehicules des boutons (contrat Webflow) : des slugs ; les fiches produit y mettent des noms, comparés par devis-vehicule.js.
+  const horsListe = (x) => !!(vehicule && x.vehicules?.length && x.vehicules.every((s) => !/\s/.test(s)) && !x.vehicules.includes(vehicule))
   return [
-    ...lignesConfiguration(etat),
+    ...lignesConfiguration(etat).map((l) => ({ ...l, incompatible: autre })),
     ...elements.map((x) => ({
       cle: `element:${x.id}`, type: 'element', id: x.id, titre: x.nom, detail: x.detail, montant: x.prix, indicatif: false,
       image: x.image, url: x.url, quantite: x.quantite,
-      incompatible: !!(vehicule && x.vehicules && !x.vehicules.includes(vehicule)),
+      // Posé quand un véhicule est appliqué à tout le devis et que l'élément n'est pas prévu pour lui (devis-vehicule.js).
+      incompatible: x.incompatible || horsListe(x) || null,
     })),
   ]
 }
@@ -128,7 +144,12 @@ export function creerListe({ configurateur = () => null } = {}) {
   globalThis.addEventListener?.(EVENEMENT, emettre)
 
   return {
-    lignes: () => { const { etat, elements } = lire(); return lignesDevis(etat, elements) },
+    lignes: () => { const { etat, elements } = lire(); return lignesDevis(etat, elements, chargerRetenu()) },
+    elements: () => chargerElements(),
+    configuration: () => chargerConfiguration(),
+    remplacer: (elements) => sauverElements(elements),
+    retenu: () => chargerRetenu(),
+    retenir: (x) => { sauverRetenu(x); prevenir() },
     recap: () => { const { etat, elements } = lire(); return recapListe(etat, elements) },
     abonner: (f) => { abonnes.add(f); return () => abonnes.delete(f) },
     ajouter: (x) => sauverElements(ajouter(chargerElements(), x)),
