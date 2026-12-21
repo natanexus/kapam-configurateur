@@ -18,6 +18,7 @@ import { totalDevis, elementDuBouton } from './devis-liste.js'
 import { elementDeCarte, elementsDeFiche, elementMontage, idMontage, paliersDepuis, prixPose, prixDeFiche, separerGroupes } from './devis-pages.js'
 import { analyser } from './devis-vehicule-analyse.js'
 import { stockageSession, CLE_COMPAT, CLE_LONGUEUR } from './stockage-session.js'
+import { documentDonnees } from './donnees.js'
 
 export const SELECTEUR_NAV = '#btn-nav-devis-number'
 export const CLASSE_REMPLI = 'devis-rempli'
@@ -311,9 +312,13 @@ async function chargerPaliers(doc, win) {
   const inf = (p) => p.map((x) => ({ ...x, max: x.max ?? Infinity }))
   try { const c = JSON.parse(win.sessionStorage.getItem(CLE_PALIERS)); if (Array.isArray(c) && c.length) return inf(c) } catch { /* pas de cache */ }
   try {
-    const r = await win.fetch('/configurateur')
-    if (!r.ok) return null
-    const p = paliersDepuis(new win.DOMParser().parseFromString(await r.text(), 'text/html'))
+    // Page de données du catalogue (21/12) ; à défaut, la page Configurateur, qui les portait.
+    const doc = await documentDonnees(win).catch(async () => {
+      const r = await win.fetch('/configurateur')
+      if (!r.ok) throw new Error('/configurateur : ' + r.status)
+      return new win.DOMParser().parseFromString(await r.text(), 'text/html')
+    })
+    const p = paliersDepuis(doc)
     try { win.sessionStorage.setItem(CLE_PALIERS, JSON.stringify(p)) } catch { /* stockage indisponible */ }
     return p.length ? p : null
   } catch { return null }

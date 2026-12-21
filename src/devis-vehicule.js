@@ -15,7 +15,8 @@ import {
 import { paliersDepuis, prixPose } from './devis-pages.js'
 import { pourcentage, remiser } from './remise.js'
 
-export const URL_DONNEES = '/donnees-catalogue'
+import { documentDonnees, URL_DONNEES } from './donnees.js'
+export { URL_DONNEES }
 
 import { analyser, attendVehicule, cleNom, normer } from './devis-vehicule-analyse.js'
 export { analyser, attendVehicule }
@@ -52,7 +53,7 @@ export function chargerCatalogue(win = globalThis) {
     c.paliers = docs.map((d) => paliersDepuis(d)).find((p) => p.length) ?? []
     return c
   }
-  promesse = lire(URL_DONNEES).then((d) => construire([d]))
+  promesse = documentDonnees(win).then((d) => construire([d]))
     .catch(() => Promise.all(SECOURS.map(lire)).then(construire))
   promesse.catch(() => { promesse = null })
   return promesse

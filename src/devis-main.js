@@ -7,6 +7,7 @@ import { creerListe } from './devis-liste.js'
 import { creerRecap, envoyerVersFormulaire } from './devis-recap.js'
 import { poserLibellesClient } from './libelles-client.js'
 import { brancherLienConfigurateur } from './lien-configurateur.js'
+import { racineDonnees } from './donnees.js'
 
 export { creerDevis, lireFormules }
 
@@ -28,13 +29,16 @@ function demarrer() {
   brancherLienConfigurateur(document, window)
   const racine = document.querySelector('[data-devis]')
   if (!racine) return
-  const zone = racine.querySelector('[data-devis-donnees]') ?? racine
-  const catalogue = indexer(lireCatalogue(zone))
-  const formules = lireFormules(zone)
-  const devis = creerDevis({ document, racine, formules, catalogue, configuration: charger() })
-  devis.rendre()
-  document.documentElement.classList.add('devis-prete')
-  window.kapamDevis = devis
+  // Données de la modale : sur place si la page les porte encore, sinon la page de données du catalogue.
+  const ici = racine.querySelector('[data-devis-donnees]') ?? racine
+  racineDonnees(ici, ['vehicules', 'formules'], window).then((zone) => {
+    const catalogue = indexer(lireCatalogue(zone))
+    const formules = lireFormules(zone)
+    const devis = creerDevis({ document, racine, formules, catalogue, configuration: charger() })
+    devis.rendre()
+    document.documentElement.classList.add('devis-prete')
+    window.kapamDevis = devis
+  }).catch((err) => console.warn('Modale de devis : données indisponibles', err))
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer)

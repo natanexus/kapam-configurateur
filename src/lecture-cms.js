@@ -31,7 +31,8 @@ const srcImage = (img) => (img && !img.classList.contains('w-dyn-bind-empty') &&
 
 /** Couleur liée en fond dans le Designer (champ CMS Couleur) → « #rrggbb », ou null si non renseignée. */
 export function couleur(el) {
-  const fond = el.style.backgroundColor || getComputedStyle(el).backgroundColor
+  let fond = el.style.backgroundColor
+  if (!fond) { try { fond = getComputedStyle(el).backgroundColor } catch { fond = '' } }      // document analysé (page de données) : pas de style calculé
   const m = fond && fond.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?/)
   if (!m || m[4] === '0') return null
   return '#' + [m[1], m[2], m[3]].map((x) => Number(x).toString(16).padStart(2, '0')).join('')

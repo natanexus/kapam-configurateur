@@ -4,14 +4,25 @@ import { indexer } from './catalogue.js'
 import { creerBoutique, completerDepuisPage } from './boutique.js'
 import { remiseLigne, num } from './regles.js'
 import { remiser, barrer } from './remise.js'
+import { porte, racineDonnees } from './donnees.js'
 
 export * from './boutique.js'
 export { indexer, lireCatalogue }
 
-function demarrer() {
+async function demarrer() {
   const racine = document.querySelector('[data-boutique]')
   if (!racine) return
-  const catalogue = indexer(completerDepuisPage(lireCatalogue(document), racine))
+  // Catalogue : listes cachées de la page si elles y sont encore ; sinon la page de données (21/12), dont on ne garde
+  // que les produits dont la page affiche la carte (les listes de la page étaient filtrées par section).
+  const surPlace = porte(document, ['options'])
+  let source = document
+  try { source = await racineDonnees(document, ['options'], window) } catch (err) { console.warn('Boutique : données indisponibles', err) }
+  const brut = lireCatalogue(source)
+  if (!surPlace) {
+    const cartes = new Set([...racine.querySelectorAll('[data-carte="produit"][data-produit]')].map((el) => el.dataset.produit))
+    if (cartes.size) brut.options = brut.options.filter((o) => cartes.has(o.slug))
+  }
+  const catalogue = indexer(completerDepuisPage(brut, racine))
   const app = creerBoutique({ racine, catalogue, document })
   app.rendre()
   document.documentElement.classList.add('boutique-prete')

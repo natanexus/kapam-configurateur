@@ -11,6 +11,7 @@ import { etatDuLien } from './partage.js'
 import { etatVide } from '../regles.js'
 import { lireIntention, etatDepuisFiche } from './depuis-fiche.js'
 import { stockageSession } from '../stockage-session.js'
+import { racineDonnees } from '../donnees.js'
 
 export * from '../regles.js'
 export { indexer, lireCatalogue, creerApp, depuisCms }
@@ -31,12 +32,15 @@ export function couvrirEcran(doc) {
   if (m && !/viewport-fit/.test(m.content)) m.content = `${m.content.replace(/[\s,]+$/, '')}, viewport-fit=cover`
 }
 
-function demarrer() {
+async function demarrer() {
   const racine = document.querySelector('[data-config="v11"]')
   if (!racine) return
   couvrirEcran(document)
   poserStyles(document)
-  const brut = lireCatalogue(document)
+  // Catalogue : bloc caché de la page s'il est encore là, sinon la page de données (21/12).
+  let source = document
+  try { source = await racineDonnees(document, ['options', 'grille'], window) } catch (err) { console.warn('Configurateur : données indisponibles', err) }
+  const brut = lireCatalogue(source)
   const catalogue = indexer(brut)
   const nuanciersCms = depuisCms(brut)      // gammes et décors du CMS ; null si les listes ne sont pas sur la page
   // Lien partagé « #config=… » : il remplace la configuration enregistrée, puis disparaît de la barre d'adresse.
