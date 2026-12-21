@@ -16,3 +16,23 @@ describe('page de données du catalogue', () => {
     expect(fetch.mock.calls[0][0]).toBe('/donnees-catalogue')
   })
 })
+
+describe('lecture partagée de la page de données (21/12)', () => {
+  it('réutilise window.kapamDonneesCatalogue sans nouvelle requête', async () => {
+    vi.resetModules()
+    const { documentDonnees } = await import('../src/donnees.js')
+    const doc = new DOMParser().parseFromString('<div data-cms-donnees><div data-item="options" data-slug="x"></div></div>', 'text/html')
+    const fetch = vi.fn()
+    const d = await documentDonnees({ fetch, DOMParser: window.DOMParser, kapamDonneesCatalogue: Promise.resolve(doc) })
+    expect(d).toBe(doc)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it('refait sa propre requête si la lecture partagée échoue', async () => {
+    vi.resetModules()
+    const { documentDonnees } = await import('../src/donnees.js')
+    const fetch = vi.fn(async () => ({ ok: true, text: async () => '<div data-cms-donnees><div data-item="options" data-slug="y"></div></div>' }))
+    const d = await documentDonnees({ fetch, DOMParser: window.DOMParser, kapamDonneesCatalogue: Promise.reject(new Error('x')) })
+    expect(d.querySelector('[data-item="options"]').dataset.slug).toBe('y')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+})

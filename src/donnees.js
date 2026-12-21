@@ -10,6 +10,20 @@ let promesse = null
 /** Document de la page de données (une requête par page vue ; « no-cache » : revalidé auprès du CDN). */
 export function documentDonnees(win = globalThis) {
   if (promesse) return promesse
+  // Lecture partagée lancée par le code du pied de page (window.kapamDonneesCatalogue, 21/12) : une seule requête
+  // pour site.js, le formulaire du menu et la 3D des fiches kit. À défaut, ou si elle échoue, requête propre.
+  const partagee = win.kapamDonneesCatalogue
+  if (partagee && typeof partagee.then === 'function') {
+    promesse = partagee.then((doc) => {
+      if (!doc?.querySelector?.('[data-cms-donnees] [data-item="options"]')) throw new Error('lecture partagée vide')
+      return doc
+    }).catch(() => { promesse = null; return lirePage(win) })
+    return promesse
+  }
+  return lirePage(win)
+}
+
+function lirePage(win) {
   promesse = win.fetch(URL_DONNEES, { credentials: 'same-origin', cache: 'no-cache' })
     .then((r) => { if (!r.ok) throw new Error(`${URL_DONNEES} : ${r.status}`); return r.text() })
     .then((t) => {
