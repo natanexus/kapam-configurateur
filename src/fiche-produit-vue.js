@@ -63,6 +63,8 @@ const CSS = `
 .kp-fp_familles{display:flex;gap:16px;font:500 13px/18px Geist,Arial,sans-serif}
 .kp-fp_familles button{background:none;border:0;padding:0 0 2px;color:#61564b;cursor:pointer;font:inherit;border-bottom:1px solid transparent}
 .kp-fp_familles button[aria-pressed=true]{color:#0c0a09;border-bottom-color:#0c0a09}
+.kp-fp_badge{position:absolute;left:16px;bottom:16px;display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;background:#fff;font:500 13px/18px Geist,Arial,sans-serif;color:#0c0a09;box-shadow:0 1px 2px rgba(12,10,9,.08)}
+.kp-fp_badge span{width:22px;height:22px;border-radius:50%;background:#e9e7e1 center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(12,10,9,.08)}
 .kp-fp_compat-titre{margin:32px 0 0;padding-bottom:12px;font:500 16px/24px Geist,Arial,sans-serif;color:#0c0a09}
 [data-fiche="accessoire"] .fiche-acc_table{border:0;border-top:1px solid #e4e1d8;border-radius:0;margin-top:0}
 [data-fiche="accessoire"] .fiche-acc_table_ligne{display:grid;grid-template-columns:140px minmax(0,1fr);gap:16px;padding:16px 0;border:0;border-bottom:1px solid #e4e1d8}
@@ -126,6 +128,32 @@ export function creerFicheProduit({ document: doc = document, catalogue: c, stoc
   for (const x of [prixEl, bouton]) x?.setAttribute('data-remise-faite', '')
   // Le montant est écrit avec « € » : le « € » séparé du Designer est masqué.
   for (const x of prixEl?.parentNode?.children ?? []) if (x !== prixEl && x.textContent.trim() === '€') x.hidden = true
+
+  // Visuel principal : le décor choisi s'y affiche (sol) ou s'y signale (pastille du coloris stratifié).
+  const visuel = fiche.querySelector('.fiche-kit_visuel_img')
+  const visuelOrigine = visuel ? { src: visuel.getAttribute('src'), srcset: visuel.getAttribute('srcset'), sizes: visuel.getAttribute('sizes') } : null
+  const badge = doc.createElement('div'); badge.className = 'kp-fp_badge'; badge.hidden = true
+  if (visuel?.parentElement) {
+    if (getComputedStyle(visuel.parentElement).position === 'static') visuel.parentElement.style.position = 'relative'
+    visuel.parentElement.append(badge)
+  }
+  const rendreVisuel = () => {
+    if (!visuel) return
+    const n = nuancierDe(o, c, s)
+    const decor = n ? (c.decors ?? []).find((d) => d.slug === s.decor) : null
+    const montrer = n?.table === 'Sol' && decor?.visuel
+    if (montrer) { visuel.removeAttribute('srcset'); visuel.removeAttribute('sizes'); visuel.setAttribute('src', decor.visuel) }
+    else if (visuel.dataset.kpDecor && visuelOrigine) {
+      visuel.setAttribute('src', visuelOrigine.src ?? '')
+      for (const k of ['srcset', 'sizes']) if (visuelOrigine[k]) visuel.setAttribute(k, visuelOrigine[k])
+    }
+    visuel.dataset.kpDecor = montrer ? decor.slug : ''
+    const avecBadge = decor && !montrer
+    badge.hidden = !avecBadge
+    if (avecBadge) {
+      badge.innerHTML = `<span style="${decor.visuel ? `background-image:url('${ech(decor.visuel)}')` : decor.couleur ? `background:${ech(decor.couleur)}` : ''}"></span>${ech(n.table === 'Sol' ? 'Décor' : 'Coloris')} : ${ech(decor.nom)}`
+    }
+  }
 
   const garderVehicule = (v) => {
     if (v) {
@@ -317,6 +345,7 @@ export function creerFicheProduit({ document: doc = document, catalogue: c, stoc
     }
     rendreCompatibilite()
     rendreSuggestions(v, etat)
+    rendreVisuel()
   }
 
   /* ---------------------------------------------------------- actions --- */

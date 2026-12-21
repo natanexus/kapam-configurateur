@@ -167,8 +167,10 @@ export function completerChoix(o, c, s) {
   if (v && liste(v.longueurs).length === 1) r.longueur = v.longueurs[0].slug
   if (v && r.longueur && !v.longueurs.some((l) => l.slug === r.longueur)) r.longueur = null
   const d = choixDisponibles(o, c, r)
-  if (d.versions.length && !d.versions.some((x) => x.slug === r.version)) r.version = d.versions[0].slug
-  if (d.lignes.length && !d.lignes.some((x) => x.slug === r.ligne)) r.ligne = d.lignes[0].slug
+  // La moins chère d'office (règle du 24/11, confirmée le 21/12) ; avec un véhicule, la moins chère de ses lignes.
+  const moinsChere = (l, prix) => l.reduce((m, x) => (num(prix(x)) && (!m || prix(x) < prix(m)) ? x : m), null) ?? l[0]
+  if (d.versions.length && !d.versions.some((x) => x.slug === r.version)) r.version = moinsChere(d.versions, (x) => (r.finition === 'best' && num(x.prixBest) ? x.prixBest : x.prixTtc)).slug
+  if (d.lignes.length && !d.lignes.some((x) => x.slug === r.ligne)) r.ligne = moinsChere(d.lignes, (x) => x.prix).slug
   if (!r.decor && nuancierDe(o, c, r)) { const d0 = decorParDefaut(o, c, r); if (d0) { r.decor = d0.slug; r.gamme = d0.gamme } }
   if (!d.lignes.length) r.ligne = lignesChoix(o, v, gabaritDe(v, r.longueur)).length === 1 ? lignesChoix(o, v, gabaritDe(v, r.longueur))[0].slug : null
   return r
