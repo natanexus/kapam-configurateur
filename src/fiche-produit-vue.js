@@ -329,7 +329,7 @@ export function creerFicheProduit({ document: doc = document, catalogue: c, stoc
       }
     }
     ajoute.hidden = etat === 'non-compatible'
-    ajoute.textContent = 'Ajouté avec : ' + (el.detail || o.nom)
+    ajoute.textContent = 'Ajouté avec\u00a0: ' + (el.detail || o.nom)
     secondaire.hidden = etat !== 'non-compatible'
     lienAtelier.hidden = true
     if (v && etat === 'non-compatible') {

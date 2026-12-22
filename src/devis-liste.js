@@ -2,6 +2,7 @@
  * Deux sources : la configuration du configurateur (kapam.config.v1, écrite par etat.js)
  * et les éléments ajoutés depuis les autres pages (kapam.devis.v1, écrit ici). Rien n'est vendu en ligne :
  * la liste sert à préparer une demande de devis. */
+import { stockage } from './stockage.js'
 import { CLE_STOCKAGE, DUREE_STOCKAGE_JOURS, IMAGE_ATELIER, TEXTES } from './config.js'
 import { charger as chargerConfiguration, sauver as sauverConfiguration, effacer as effacerConfiguration } from './etat.js'
 import { euros } from './format.js'
@@ -17,7 +18,6 @@ const cleNom = (nom) => String(nom ?? '').split('·')[0].toLowerCase().normalize
 /** Émis sur window à chaque changement fait dans cet onglet (l'événement « storage » ne vient que des autres onglets). */
 export const EVENEMENT = 'kapam:devis'
 
-const stockage = () => { try { return globalThis.localStorage } catch { return null } }
 const nombre = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null)
 const prevenir = () => { try { globalThis.dispatchEvent?.(new globalThis.CustomEvent(EVENEMENT)) } catch { /* hors navigateur */ } }
 

@@ -760,6 +760,8 @@ describe('configurateur v11 sur la copie de la page Webflow', () => {
     saisir('email', 'essai@exemple.test')
     expect(suiv.classList.contains('bloque')).toBe(true)
     saisir('rgpd', true)
+    expect(suiv.classList.contains('bloque')).toBe(true)      // prénom et téléphone obligatoires depuis le 22/12 (KAP-057)
+    saisir('prenom', 'Claire'); saisir('tel', '06 00 00 00 00')
     expect(suiv.classList.contains('bloque')).toBe(false)
     expect(suiv.title).toBe('')
     suiv.click()

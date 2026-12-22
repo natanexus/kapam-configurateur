@@ -67,7 +67,7 @@ var css = document.createElement("style");
 css.textContent = [
 ".scene3d{position:sticky;top:8px;z-index:5;margin:14px auto 0;max-width:1100px;padding:0 16px}",
 ".scene3d .cadre{position:relative;overflow:hidden;height:42vh;min-height:250px;border:var(--border-width-default) solid var(--border-default);border-radius:var(--radius-surface);background:var(--bg-muted)}",
-".scene3d canvas{position:relative;display:block;width:100%;height:100%;touch-action:none;cursor:grab}",
+".scene3d canvas{position:relative;display:block;width:100%;height:100%;touch-action:pan-y!important;cursor:grab}",
 ".scene3d .ciel{position:absolute;inset:0;background:#141a26;opacity:0;pointer-events:none}",
 ".scene3d canvas:active{cursor:grabbing}",
 ".scene3d .haut{position:absolute;left:var(--measure-16);right:var(--measure-16);top:var(--measure-16);display:flex;justify-content:space-between;align-items:flex-start;gap:var(--measure-8);flex-wrap:wrap;pointer-events:none}",

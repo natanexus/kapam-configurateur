@@ -69,10 +69,31 @@ export function lireIndex(racine) {
   return index
 }
 
+/** Le terme commence un mot du texte (« lit » ne trouve plus « utilitaire »). Jusqu'à 3 lettres, `entier` demande le mot entier (« lit », « lits »). */
+export function contient(texte, m, entier = false) {
+  const t = ` ${texte} `
+  return entier && m.length <= 3 ? t.includes(` ${m} `) || t.includes(` ${m}s `) : t.includes(` ${m}`)
+}
+
+/** Une faute au plus (lettre en trop, manquante ou changée) entre le terme et le début d'un mot. */
+export function presque(m, mot) {
+  if (m[0] !== mot[0]) return false
+  for (const w of [mot, mot.slice(0, m.length - 1), mot.slice(0, m.length), mot.slice(0, m.length + 1)]) {
+    if (Math.abs(w.length - m.length) > 1) continue
+    let i = 0
+    while (i < m.length && i < w.length && m[i] === w[i]) i += 1
+    if (m.slice(i + 1) === w.slice(i) || m.slice(i) === w.slice(i + 1) || m.slice(i + 1) === w.slice(i + 1)) return true
+  }
+  return false
+}
+
+/** Noms d'usage absents des fiches : « Transporter » est écrit « VW T5 / T6 / T7 » dans le CMS. */
+const SYNONYMES = { transporter: ['t4', 't5', 't6', 't7'], vw: ['volkswagen'], volkswagen: ['vw'] }
+
 /** Score d'une entrée pour une liste de mots (0 = hors résultats). Tous les mots doivent être trouvés. */
-export function score(entree, liste) {
+export function score(entree, liste, trouve = contient) {
   if (!liste.length) return 0
-  if (!liste.every((m) => entree.texteNorm.includes(m))) return 0
+  if (!liste.every((m) => trouve(entree.texteNorm, m) || (SYNONYMES[m] ?? []).some((x) => contient(entree.texteNorm, x)))) return 0
   const requete = liste.join(' ')
   let s = 10
   if (liste.every((m) => entree.titreNorm.includes(m))) s += 40
@@ -85,9 +106,18 @@ export function score(entree, liste) {
 /** Résultats triés : score, puis ordre des types, puis ordre de la page. */
 export function chercher(index, requete) {
   const liste = mots(requete)
-  return index
-    .map((entree) => ({ entree, s: score(entree, liste) }))
-    .filter((r) => r.s > 0)
+  // Du plus strict au plus large : mot entier pour les termes courts, puis début de mot, puis une faute de frappe (5 lettres et plus).
+  const essais = [
+    (t, m) => contient(t, m, true),
+    contient,
+    (t, m) => contient(t, m) || (m.length >= 5 && t.split(' ').some((mot) => presque(m, mot))),
+  ]
+  let notes = []
+  for (const trouve of essais) {
+    notes = index.map((entree) => ({ entree, s: score(entree, liste, trouve) })).filter((r) => r.s > 0)
+    if (notes.length) break
+  }
+  return notes
     .sort((a, b) => b.s - a.s
       || TYPES.indexOf(a.entree.type) - TYPES.indexOf(b.entree.type)
       || a.entree.position - b.entree.position)

@@ -1,10 +1,10 @@
 /* État persistant : localStorage, 30 jours, synchronisé entre onglets. */
 import { CLE_STOCKAGE, DUREE_STOCKAGE_JOURS } from './config.js'
 import { etatVide } from './regles.js'
+import { stockage } from './stockage.js'
 
 /** « Mon devis » (nav, drawer) se met à jour dans le même onglet : l'événement « storage » ne vient que des autres. */
 const prevenir = () => { try { globalThis.dispatchEvent?.(new globalThis.CustomEvent('kapam:devis')) } catch { /* hors navigateur */ } }
-const stockage = () => { try { return globalThis.localStorage } catch { return null } }
 
 /** Lit l'état enregistré, ou un état vide s'il manque, est périmé ou illisible. */
 export function charger(maintenant = Date.now()) {

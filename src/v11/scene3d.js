@@ -18,6 +18,9 @@ const SLUG_BICOLORE = 'mobilier-bicolore'
 
 const sansAccents = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 const majuscule = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
+/** Le navigateur lit-il la syntaxe de three.js (blocs « static » de classe) ? */
+const moteurOk = (win) => { try { new win.Function('class A{static{}}'); return true } catch { return false } }
+
 export const idDe = (slug) => (slug === SLUG_BICOLORE ? ID_BICOLORE : slug)
 
 const CSS = `
@@ -143,6 +146,17 @@ export function brancherScene3d({ document: doc, racine, catalogue: cat, app, ba
   async function lancer() {
     if (lance) return
     lance = true
+    // KAP-118 (validé par Thomas le 22/12) : three.js demande Safari ou iOS 16.4 au moins. Avant : message clair, sans zone vide.
+    if (!moteurOk(win)) {
+      scene.classList.add('avec-3d')
+      const kit = cat.par?.kits?.get(etat.kit), photo = kit?.visuel || kit?.photo
+      const p = doc.createElement('p'); p.dataset.sans3d = ''; p.setAttribute('role', 'status')
+      p.style.cssText = 'margin:0;padding:24px;text-align:center;font-size:15px;line-height:1.5'
+      p.textContent = 'La vue 3D demande un navigateur plus récent (iOS 16.4 ou plus). Vous pouvez continuer votre configuration\u00a0: le prix et le récapitulatif fonctionnent.'
+      cadre.append(p)
+      if (photo) { const i = doc.createElement('img'); i.src = photo; i.alt = kit.nom; i.style.cssText = 'display:block;width:100%;max-height:70%;object-fit:contain'; cadre.append(i) }
+      return
+    }
     try {
       const style = doc.createElement('style'); style.textContent = CSS; doc.head.appendChild(style)
       win.KAPAM_3D_BASE = BASE

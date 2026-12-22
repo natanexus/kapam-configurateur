@@ -248,7 +248,7 @@ describe('rendu de la fiche', () => {
     document.querySelector('[data-fp-decor="noir"]').click()
     expect(document.querySelector('[data-champ="prix"]').textContent).toBe('339\u00a0€')
     expect(document.querySelector('.button-primary').dataset.detail).toBe('Véhicule à préciser · Best · Noir')
-    expect(document.querySelector('.kp-fp_ajoute').textContent).toBe('Ajouté avec : véhicule à préciser · Best · Noir')
+    expect(document.querySelector('.kp-fp_ajoute').textContent).toBe('Ajouté avec\u00a0: véhicule à préciser · Best · Noir')
   })
 
   it('remise du CMS appliquée au prix recalculé, ancien prix barré', () => {

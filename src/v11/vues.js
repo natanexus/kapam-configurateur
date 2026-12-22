@@ -50,6 +50,15 @@ function etatChoix(el, { selectionne = false, bloque = false, inclus = false } =
   if (bloque || inclus) el.setAttribute('aria-disabled', 'true'); else el.removeAttribute('aria-disabled')
 }
 
+/** Envoi par Webflow. Safari 15 n'a pas requestSubmit : form.submit() court-circuitait Webflow et la demande était perdue (KAP-117) ;
+ *  on clique alors le bouton d'envoi du formulaire, qui déclenche l'événement « submit ». */
+function envoyerFormulaire(form) {
+  if (!form) return
+  if (form.requestSubmit) { form.requestSubmit(); return }
+  const b = form.querySelector('input[type="submit"], button[type="submit"]')
+  if (b) b.click(); else form.submit?.()
+}
+
 /* ------------------------------------------------------------ application --- */
 
 /**
@@ -84,6 +93,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   }
   /** Les boutons construits dans Webflow sont des blocs lien sans href : on les rend atteignables au clavier. */
   function accessibles(r) {
+    // Cartes et boutons Webflow (blocs lien en « # ») : annoncés comme boutons, pas comme liens (KAP-027).
+    for (const a of [r, ...$$('a[type="button"][href="#"]', r)]) if (a.matches?.('a[type="button"][href="#"]') && !a.hasAttribute('role')) a.setAttribute('role', 'button')
     for (const a of [r, ...$$('a[type="button"], a:not([href])', r)]) {
       if (a.tagName !== 'A' || a.hasAttribute('href')) continue
       if (!a.hasAttribute('role')) a.setAttribute('role', 'button')
@@ -270,12 +281,20 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     ].filter(Boolean).join(' ')
   }
 
+  /** Vrai quand aucune option « Murs et sols » ne peut être choisie avec la formule en cours. */
+  function mursSolsBloques() {
+    const os = ['decoration-parois-et-portes', 'decoration-plancher'].map((s) => cat.par.options.get(s)).filter((o) => o && publiable(o))
+    return os.length > 0 && os.every((o) => dispo(o).etat === 'bloque')
+  }
+
   /** Fin de la rubrique Couleurs : le décor des murs et des sols se choisit dans Préparation intérieure. */
   function renvoiMursSols() {
     const p = doc.createElement('p'); p.className = 'cfg_sous'; p.dataset.bloc = 'murs-sols'
     const a = doc.createElement('a'); a.className = 'cfg_lien-petit'; a.href = '#'; a.setAttribute('type', 'button')
     a.dataset.allerGroupe = 'preparation'; a.dataset.sous = 'p:decoration'; a.textContent = 'Voir murs et sols ›'
-    p.append('Murs et sols : dans Préparation intérieure. ', a)
+    // KAP-041 : rubrique entièrement réservée à la pose en atelier, pas de lien vers une page « Non disponible ».
+    if (mursSolsBloques()) { p.append('Murs et sols\u00a0: avec la pose en atelier.'); return p }
+    p.append('Murs et sols\u00a0: dans Préparation intérieure. ', a)
     accessibles(p)
     return p
   }
@@ -993,13 +1012,21 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (!form) return true
     const c = (nom) => $(`[data-coord="${nom}"]`, form)
     const nom = c('nom'), email = c('email'), rgpd = c('rgpd')
-    if (nom && !nom.value.trim()) return false
+    // KAP-057 (validé par Thomas le 22/12) : nom, prénom, e-mail et téléphone obligatoires, comme dans le volet « Demander un devis ».
+    for (const x of [nom, c('prenom'), c('tel')]) if (x && !x.value.trim()) return false
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) return false
     if (rgpd && !rgpd.checked) return false
     return form.checkValidity ? form.checkValidity() : true
   }
-  const AIDE_ENVOI = 'Indiquez votre nom, votre adresse e-mail et cochez la case pour envoyer.'
+  const AIDE_ENVOI = 'Indiquez vos nom, prénom, adresse e-mail et téléphone, puis cochez la case pour envoyer.'
   /** Un seul bouton d'envoi, celui de la barre : grisé tant que le formulaire n'est pas valide. */
+  /** Pourquoi « Suivante » est bloquée (KAP-043) : affiché au clic et en infobulle. */
+  function raisonBlocage() {
+    if (etat.etape === 0) return 'Choisissez la marque de votre véhicule pour continuer.'
+    if (etat.etape === 1) return 'Choisissez le modèle et la longueur de votre véhicule pour continuer.'
+    if (etat.etape === 2) return 'Choisissez le kit, la finition puis la formule de montage.'
+    return AIDE_ENVOI
+  }
   function majEnvoi() {
     const suiv = $('[data-action="suivant"]', racine)
     if (!suiv || etat.etape !== 3) return
@@ -1042,7 +1069,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       etatChoix(suiv, { bloque: !gs && !etapeComplete() })
       const lib = $('span', suiv) ?? suiv
       lib.textContent = gs ? `Suivante : ${gs.court}` : i === 2 && etat.ui.groupe === 'recap' ? 'Suivante : Coordonnées' : i === 3 ? 'Envoyer ma demande' : 'Suivante'
-      suiv.title = i === 2 && !etapeComplete() ? 'Choisissez le kit, la finition puis la formule de montage' : i === 3 && !etapeComplete() ? AIDE_ENVOI : ''
+      suiv.title = i <= 3 && !etapeComplete() ? raisonBlocage() : ''
     }
     const pop = $('[data-modale="devis"]', racine)
     if (!chiffre && pop?.open) fermerModale(pop)
@@ -1079,8 +1106,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (TEXTES.situations[etat.situation]) lignes.push(['Situation', TEXTES.situations[etat.situation]])      // « non renseignée » n'apprend rien à l'atelier
     if (type === 'longueur' && nomComplet) lignes.push(['Véhicule', nomComplet])
     if (type === 'sur-mesure') {
-      const l = etat.vehiculeLibre ?? {}, libre = [l.marque, l.modele, l.annee, l.longueur].map((x) => x?.trim()).filter(Boolean)
-      lignes.push(['Véhicule', libre.length ? libre.join(' · ') + ' (hors liste)' : [nomMarque(etat.marque), 'modèle hors liste'].filter(Boolean).join(' · ')])
+      lignes.push(['Véhicule', vehiculeHorsListe()])
     }
     if (type === 'devis' && x) lignes.push(['Véhicule', nomComplet])
     const contact = $('[data-zone="contact"]', racine)
@@ -1096,8 +1122,8 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     for (const b of $$('input[type="submit"], button[type="submit"], .cfg-envoi', form)) { b.classList.add('masque'); b.tabIndex = -1; b.setAttribute('aria-hidden', 'true') }
     if (etat.etape >= 3 && !etat.reference) etat.reference = reference()
     const champ = (nom, val) => { const el = $(`[data-champ-form="${nom}"]`, form); if (el) el.value = val ?? '' }
-    champ('type', libType); champ('reference', etat.reference); champ('vehicule', nomComplet || nomMarque(etat.marque))
-    champ('total', type === 'devis' ? eurosOu(d.total) : ''); champ('recap', type === 'devis' ? recapTexte(d) : '')
+    champ('type', libType); champ('reference', etat.reference); champ('vehicule', nomComplet || (type === 'sur-mesure' ? vehiculeHorsListe() : '') || nomMarque(etat.marque))
+    champ('total', type === 'devis' ? eurosOu(d.total) : ''); champ('recap', type === 'devis' ? recapTexte(d) : lignes.map(([a, b]) => `${a} : ${b}`).join('\n'))
     champ('config', JSON.stringify({ ...etat, coordonnees: undefined, ui: undefined }))
     texte(racine, 'reference', etat.reference ?? '')
     for (const el of $$('[data-coord]', form)) {
@@ -1108,6 +1134,11 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       else if (el !== doc.activeElement) el.value = val
     }
     majEnvoi()
+  }
+  /** « Marque · modèle · année · longueur (hors liste) », saisi par le visiteur. */
+  function vehiculeHorsListe() {
+    const l = etat.vehiculeLibre ?? {}, libre = [l.marque, l.modele, l.annee, l.longueur].map((x) => x?.trim()).filter(Boolean)
+    return libre.length ? libre.join(' · ') + ' (hors liste)' : [nomMarque(etat.marque), 'modèle hors liste'].filter(Boolean).join(' · ')
   }
   /** « Renault Trafic 3 · longueur à confirmer » ; sans modèle choisi : « Renault · modèle et longueur à confirmer ». */
   function vehiculeSansLongueur() {
@@ -1387,7 +1418,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (fait) (fait.firstElementChild ?? fait).textContent = `C'est noté. Le lien et le récapitulatif de votre configuration partent à ${adresse}.`
     if (rate) (rate.firstElementChild ?? rate).textContent = "L'envoi n'a pas abouti. Réessayez, ou utilisez « Copier le lien »."
     retourSauver('')
-    if (form.requestSubmit) form.requestSubmit(); else form.submit?.()
+    envoyerFormulaire(form)
   }
   /* ------------------------------------------------ garder sa configuration --- */
 
@@ -1470,6 +1501,11 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (focus) $(focus, racine)?.focus?.({ preventScroll: true })
     if (etapeAffichee !== null && etapeAffichee !== etat.etape) { doc.defaultView?.scrollTo?.({ top: 0 }); const p = $('[data-zone="panneau"]', racine); if (p) p.scrollTop = 0 }
     etapeAffichee = etat.etape
+    // Cases à cocher : nommées par leur option, et non plus toutes « Ajouter à mon devis » (KAP-027).
+    for (const c of $$('[data-champ="case"][role="checkbox"]', racine)) {
+      const nom = $('[data-champ="nom"], [data-champ="titre"]', c.closest('[data-option], [data-pack], [data-vasp], .cfg_ligne') ?? c.parentElement)?.textContent.trim()
+      if (nom) c.setAttribute('aria-label', nom)
+    }
     rendreEntete(); suivreHistorique()
     racine.dispatchEvent(new doc.defaultView.CustomEvent('kapam:configuration', { detail: { etat: structuredClone(etat), devis: d } }))
   }
@@ -1734,7 +1770,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
       const gs = groupeSuivant()
       if (gs) { ouvrirGroupe(gs.id); return }
       if (!etapeComplete()) return
-      if (etat.etape === 3) { if (form?.requestSubmit) form.requestSubmit(); else form?.submit?.(); return }
+      if (etat.etape === 3) { envoyerFormulaire(form); return }
       if (etat.etape === 2) capture.capturer(etat)
       allerA(etat.etape + 1)
     },
@@ -1803,6 +1839,15 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
   const SELECTEUR = ['action', 'situation', 'marque', 'longueur', 'kit', 'finition', 'montage', 'version', 'case', 'nuance', 'decor', 'famille', 'exemple', 'autonomie', 'modele', 'vasp',
     'onglet', 'ouvrir-groupe', 'aller-groupe', 'montage-alerte', 'zero', 'sauver', 'option', 'reco', 'proposition', 'agencement'].map((k) => `[data-${k}]`).join(',')
 
+  /** Copie de la configuration quand un changement de véhicule va l'effacer et qu'elle porte de vrais choix (KAP-039). */
+  function configurationAGarder() {
+    const choix = Object.values(etat.options ?? {}).some(Boolean) || (etat.finition && etat.finition !== 'soft') || (etat.kit && etat.kit !== 'travel')
+    return etat.vehicule && choix ? structuredClone(etat) : null
+  }
+  function prevenirChangement(avant) {
+    if (avant) toast('Véhicule changé\u00a0: vos choix de kit et d’options sont à refaire.', () => { etat = avant; rendre() })
+  }
+
   function surClic(ev) {
     if (ev.target === $('[data-zone="volet-fond"]', racine)) { voletSlug = null; resumeOuvert = false; rendre(); return }
     if (ev.target.tagName === 'DIALOG') { fermerModale(ev.target); return }      // clic sur le fond de la modale
@@ -1813,7 +1858,7 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (t.tagName === 'A' && (t.getAttribute('href') ?? '#') === '#') ev.preventDefault()   // bloc lien Webflow : pas de saut en haut de page
     const ds = t.dataset
     if (ds.action) {
-      if (t.classList.contains('bloque')) return
+      if (t.classList.contains('bloque')) { if (ds.action === 'suivant') { ev.preventDefault(); toast(raisonBlocage()) } return }
       if (ACTIONS[ds.action]) { ev.preventDefault(); ACTIONS[ds.action](t) }
       return
     }
@@ -1824,17 +1869,24 @@ export function creerApp({ document: doc, catalogue: cat, etat: etat0, sauver = 
     if (ds.situation !== undefined) { etat.situation = ds.situation; etat.demande = null; rendre(); return }
     if (ds.reco !== undefined) {
       const x = cat.par.vehicules.get(ds.reco); if (!x) return
-      if (etat.marque !== x.marque) Object.assign(etat, { marque: x.marque, vehicule: null, longueur: null, kit: null, finition: null, montage: null, options: {}, versions: {}, cases: {}, packs: {} })
-      etat.horsListe = false; etat.demande = null; allerA(1); return
+      const avant = configurationAGarder(), ls = x.longueurs ?? []
+      if (etat.vehicule !== x.slug) Object.assign(etat, { marque: x.marque, vehicule: x.slug, longueur: null, kit: null, finition: null, montage: null, options: {}, versions: {}, cases: {}, packs: {}, ui: { groupe: 'kit' } })
+      if (ls.length === 1) etat.longueur = ls[0].slug
+      etat.horsListe = false; etat.demande = null; allerA(1)
+      const carte = $(`[data-vehicule="${x.slug}"]`, racine)      // KAP-040 : la carte du modèle recommandé, prête pour le choix de la longueur
+      carte?.scrollIntoView?.({ block: 'center' }); carte?.focus?.({ preventScroll: true })
+      prevenirChangement(avant); return
     }
     if (ds.marque !== undefined) {
+      const avant = etat.marque !== ds.marque ? configurationAGarder() : null
       if (etat.marque !== ds.marque) Object.assign(etat, { marque: ds.marque, vehicule: null, longueur: null, kit: null, finition: null, montage: null, options: {}, versions: {}, cases: {}, packs: {} })
-      etat.horsListe = false; etat.demande = null; allerA(1); return
+      etat.horsListe = false; etat.demande = null; allerA(1); prevenirChangement(avant); return
     }
     if (ds.longueur !== undefined) {
       const x = cat.par.vehicules.get(ds.vehicule); if (!x || x.statut === 'a-creer') return
+      const avant = etat.vehicule !== x.slug ? configurationAGarder() : null
       if (etat.vehicule !== x.slug) Object.assign(etat, { vehicule: x.slug, kit: null, finition: null, montage: null, options: {}, versions: {}, cases: {}, packs: {}, ui: { groupe: 'kit' } })
-      etat.longueur = ds.longueur; etat.demande = null; rendre(); return
+      etat.longueur = ds.longueur; etat.demande = null; rendre(); prevenirChangement(avant); return
     }
     if (ds.kit !== undefined) {
       if (etat.kit !== ds.kit) { etat.kit = ds.kit; etat.options = {}; etat.versions = {}; etat.cases = {}; etat.packs = {} }

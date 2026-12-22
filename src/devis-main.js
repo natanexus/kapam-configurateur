@@ -8,6 +8,7 @@ import { creerRecap, envoyerVersFormulaire } from './devis-recap.js'
 import { poserLibellesClient } from './libelles-client.js'
 import { brancherLienConfigurateur } from './lien-configurateur.js'
 import { racineDonnees } from './donnees.js'
+import { brancherPrixKits } from './prix-kits.js'
 
 export { creerDevis, lireFormules }
 
@@ -27,6 +28,7 @@ function demarrer() {
   poserLibellesClient(document)
   demarrerListe()
   brancherLienConfigurateur(document, window)
+  brancherPrixKits(document, window).catch((err) => console.warn('Prix des kits : données indisponibles', err))
   const racine = document.querySelector('[data-devis]')
   if (!racine) return
   // Données de la modale : sur place si la page les porte encore, sinon la page de données du catalogue.

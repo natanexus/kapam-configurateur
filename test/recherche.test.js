@@ -248,3 +248,13 @@ describe('bouton mobile', () => {
     expect(racine.classList.contains('is-ouvert')).toBe(true)
   })
 })
+
+describe('recette du 22/12/2026 (KAP-068)', () => {
+  const e = (titre, texte = '') => ({ titre, titreNorm: normaliser(titre), texteNorm: normaliser(titre + ' ' + texte), type: 'accessoire', position: 0 })
+  const index = [e('Lit d’appoint enfant'), e('Pack Lithium 100Ah'), e('Attelage utilitaire'), e('VW T6 de Muriel'), e('Kit Travel', 'Renault Trafic')]
+  const titres = (q) => chercher(index, q).map((x) => x.titre)
+  it('« lit » : le mot, ni « Lithium » ni « utilitaire »', () => expect(titres('lit')).toEqual(['Lit d’appoint enfant']))
+  it('« lith » : début de mot pendant la frappe', () => expect(titres('lith')).toEqual(['Pack Lithium 100Ah']))
+  it('« Transporter » trouve les T5, T6 et T7', () => expect(titres('Transporter')).toEqual(['VW T6 de Muriel']))
+  it('« trafiic » : une faute tolérée', () => expect(titres('trafiic')).toEqual(['Kit Travel']))
+})
